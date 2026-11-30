@@ -74,6 +74,23 @@ jobs:
         env:
           TMPDIR: ${{ runner.temp }}
         run: bash android/scripts/test-patch-profiles.sh
+      # Warm cargo across runs: the host addon build plus the two cargo test
+      # invocations dominated the job (~30 min cold). The key follows the
+      # applied patch queue, so a changed Rust patch cannot reuse stale objects.
+      - name: Setup sccache
+        uses: mozilla-actions/sccache-action@v0.0.10
+      - name: Cache Rust artifacts
+        uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: android-overlay-host
+          key: ${{ hashFiles('android/patches/*.patch', 'android/versions.env') }}
+          cache-on-failure: true
+          save-if: ${{ github.event_name != 'pull_request' }}
+      - name: Enable sccache for cargo
+        run: |
+          echo "RUSTC_WRAPPER=sccache" >> "$GITHUB_ENV"
+          echo "CARGO_INCREMENTAL=0" >> "$GITHUB_ENV"
+          echo "SCCACHE_GHA_ENABLED=true" >> "$GITHUB_ENV"
       - name: Build host native addon for applied tests
         run: bun --cwd=packages/natives run build
       # Reuses the addon build's cargo profile ("local"); these are the pure
@@ -306,6 +323,22 @@ jobs:
 
       - name: Install JS dependencies
         run: bun install --minimum-release-age 0
+      # Same cache identity as the release workflow: the cross-compiled addon
+      # depends only on patches 01..05, the build script profile, and the pin.
+      - name: Setup sccache
+        uses: mozilla-actions/sccache-action@v0.0.10
+      - name: Cache Rust artifacts
+        uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: android-arm64-native
+          key: ${{ hashFiles('android/patches/*.patch', 'android/scripts/build-android-ci.sh', 'android/versions.env') }}
+          cache-on-failure: true
+          save-if: true
+      - name: Enable sccache for cargo
+        run: |
+          echo "RUSTC_WRAPPER=sccache" >> "$GITHUB_ENV"
+          echo "CARGO_INCREMENTAL=0" >> "$GITHUB_ENV"
+          echo "SCCACHE_GHA_ENABLED=true" >> "$GITHUB_ENV"
       - name: Cross-compile native addon
         env:
           ANDROID_NDK_ROOT: ${{ steps.ndk.outputs.ndk-path }}

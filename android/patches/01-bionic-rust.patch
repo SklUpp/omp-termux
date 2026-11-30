@@ -11,9 +11,18 @@ index 16fc49a..d9222be 100644
  ))]
  pub use proc_snapshot::sys as proc_sys;
 diff --git a/crates/builtins/src/proc_snapshot.rs b/crates/builtins/src/proc_snapshot.rs
-index 8802a11..e3ba0c2 100644
+index 8802a11..9dc720f 100644
 --- a/crates/builtins/src/proc_snapshot.rs
 +++ b/crates/builtins/src/proc_snapshot.rs
+@@ -154,7 +154,7 @@ fn procargs2_env(buffer: &[u8]) -> impl Iterator<Item = &[u8]> {
+ }
+ 
+ /// The value of the first `name=value` among `vars`; `None` when none sets `name`.
+-#[cfg(any(target_os = "linux", target_os = "macos"))]
++#[cfg(any(target_os = "linux", target_os = "macos", target_os = "android"))]
+ fn env_var_value<'a>(mut vars: impl Iterator<Item = &'a [u8]>, name: &[u8]) -> Option<&'a [u8]> {
+ 	vars.find_map(|var| var.strip_prefix(name)?.strip_prefix(b"="))
+ }
 @@ -172,7 +172,7 @@ fn procargs2_strings(buffer: &[u8]) -> Option<(usize, impl Iterator<Item = &[u8]
  }
  
