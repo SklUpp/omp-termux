@@ -602,6 +602,17 @@ export const BUILTIN_COLLABORATION_SLASH_COMMANDS: ReadonlyArray<SlashCommandSpe
 		allowArgs: true,
 		handleTui: async (command, runtime) => {
 			const arg = command.args.trim().toLowerCase();
+			const copy = async (text: string): Promise<boolean> => {
+				try {
+					await copyToClipboard(text);
+					return true;
+				} catch (error) {
+					// A rejected copy must not escape as an unhandled rejection and leave
+					// the draft in the editor without feedback.
+					runtime.ctx.showWarning(`Copy failed: ${errorMessage(error)}`);
+					return false;
+				}
+			};
 			if (!arg) {
 				clearSubmittedText(runtime);
 				await runtime.ctx.showCopySelector();
@@ -614,7 +625,10 @@ export const BUILTIN_COLLABORATION_SLASH_COMMANDS: ReadonlyArray<SlashCommandSpe
 					clearSubmittedText(runtime);
 					return;
 				}
-				await copyToClipboard(block.code);
+				if (!(await copy(block.code))) {
+					clearSubmittedText(runtime);
+					return;
+				}
 				runtime.ctx.showStatus("Copied code block to clipboard");
 				clearSubmittedText(runtime);
 				return;
@@ -626,7 +640,10 @@ export const BUILTIN_COLLABORATION_SLASH_COMMANDS: ReadonlyArray<SlashCommandSpe
 					clearSubmittedText(runtime);
 					return;
 				}
-				await copyToClipboard(lastCommand.code);
+				if (!(await copy(lastCommand.code))) {
+					clearSubmittedText(runtime);
+					return;
+				}
 				runtime.ctx.showStatus(`Copied ${lastCommand.kind === "bash" ? "bash command" : "eval code"} to clipboard`);
 				clearSubmittedText(runtime);
 				return;
@@ -638,7 +655,10 @@ export const BUILTIN_COLLABORATION_SLASH_COMMANDS: ReadonlyArray<SlashCommandSpe
 					clearSubmittedText(runtime);
 					return;
 				}
-				await copyToClipboard(link.href);
+				if (!(await copy(link.href))) {
+					clearSubmittedText(runtime);
+					return;
+				}
 				runtime.ctx.showStatus("Copied link to clipboard");
 				clearSubmittedText(runtime);
 				return;
@@ -647,7 +667,10 @@ export const BUILTIN_COLLABORATION_SLASH_COMMANDS: ReadonlyArray<SlashCommandSpe
 				// Created first, so the copied path is one to cd into or drop files in.
 				const localRoot = runtime.ctx.session.localRoot;
 				await fs.mkdir(localRoot, { recursive: true });
-				await copyToClipboard(localRoot);
+				if (!(await copy(localRoot))) {
+					clearSubmittedText(runtime);
+					return;
+				}
 				runtime.ctx.showStatus(`Copied ${shortenPath(localRoot)} to clipboard`);
 				clearSubmittedText(runtime);
 				return;
