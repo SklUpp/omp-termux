@@ -37,6 +37,7 @@ jobs:
         env:
           TAG: ${{ inputs.tag || github.ref_name }}
           REF: ${{ github.ref }}
+          EVENT_SHA: ${{ github.sha }}
           REPO_URL: https://github.com/${{ github.repository }}.git
         run: |
           set -euo pipefail
@@ -52,6 +53,10 @@ jobs:
           [ -n "$sha" ] || sha=$(printf '%s\n' "$refs" | awk -v ref="refs/tags/$TAG" '$2 == ref { print $1 }')
           if [[ ! "$sha" =~ ^[0-9a-f]{40}$ ]]; then
             echo "error: could not resolve tag '$TAG' to a commit" >&2
+            exit 1
+          fi
+          if [ "$sha" != "$EVENT_SHA" ]; then
+            echo "error: tag '$TAG' resolves to $sha but the run tests $EVENT_SHA" >&2
             exit 1
           fi
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
@@ -325,6 +330,14 @@ jobs:
         with:
           ref: ${{ needs.tag-check.outputs.sha }}
           fetch-depth: 0
+      - name: Verify checkout matches the validated tag commit
+        shell: bash
+        env:
+          EXPECTED: ${{ needs.tag-check.outputs.sha }}
+        run: |
+          set -euo pipefail
+          head=$(git rev-parse HEAD)
+          [ "$head" = "$EXPECTED" ] || { echo "error: checkout $head != validated $EXPECTED" >&2; exit 1; }
       - name: Load Android manifest environment
         run: |
           set -euo pipefail
@@ -458,8 +471,6 @@ jobs:
           REPO_URL: https://github.com/${{ github.repository }}.git
         run: |
           set -euo pipefail
-          head=$(git rev-parse HEAD)
-          [ "$head" = "$EXPECTED" ] || { echo "error: checkout $head != validated $EXPECTED" >&2; exit 1; }
           refs=$(git ls-remote "$REPO_URL" "refs/tags/$TAG" "refs/tags/$TAG^{}")
           now=$(printf '%s\n' "$refs" | awk -v ref="refs/tags/$TAG^{}" '$2 == ref { print $1 }')
           [ -n "$now" ] || now=$(printf '%s\n' "$refs" | awk -v ref="refs/tags/$TAG" '$2 == ref { print $1 }')
