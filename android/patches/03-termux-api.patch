@@ -230,7 +230,7 @@ index ff063dc..7c4e040 100644
  
  	#resolveTodoPath(rest: string): string {
 diff --git a/packages/coding-agent/src/slash-commands/builtin-collaboration.ts b/packages/coding-agent/src/slash-commands/builtin-collaboration.ts
-index b21ba4d..da23feb 100644
+index b21ba4d..a3fcaff 100644
 --- a/packages/coding-agent/src/slash-commands/builtin-collaboration.ts
 +++ b/packages/coding-agent/src/slash-commands/builtin-collaboration.ts
 @@ -602,6 +602,7 @@ export const BUILTIN_COLLABORATION_SLASH_COMMANDS: ReadonlyArray<SlashCommandSpe
@@ -241,7 +241,7 @@ index b21ba4d..da23feb 100644
  			if (!arg) {
  				clearSubmittedText(runtime);
  				await runtime.ctx.showCopySelector();
-@@ -654,6 +655,12 @@ export const BUILTIN_COLLABORATION_SLASH_COMMANDS: ReadonlyArray<SlashCommandSpe
+@@ -654,6 +655,13 @@ export const BUILTIN_COLLABORATION_SLASH_COMMANDS: ReadonlyArray<SlashCommandSpe
  			}
  			runtime.ctx.showStatus("Usage: /copy [code|cmd|link|local]");
  			clearSubmittedText(runtime);
@@ -249,6 +249,7 @@ index b21ba4d..da23feb 100644
 +				// A rejected copy must not escape as an unhandled rejection and leave
 +				// the draft in the editor without feedback.
 +				runtime.ctx.showWarning(`Copy failed: ${errorMessage(error)}`);
++			} finally {
 +				clearSubmittedText(runtime);
 +			}
  		},

@@ -135,8 +135,8 @@ for needle in (
     "termux-clipboard-set",
     "termux-clipboard-get",
     "\\x1b]52;c;",
-    "const osc52Emitted",
-    "let delivered = osc52Emitted;",
+    "let delivered = false;",
+    "delivered = writeTerminalSequence(",
     "if (!delivered)",
 ):
     if needle not in clipboard_source:
