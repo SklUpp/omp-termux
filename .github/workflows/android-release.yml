@@ -173,8 +173,6 @@ jobs:
         run: bun install --minimum-release-age 0
       # The Android cross-compile is fully cacheable: key it on the Rust patch
       # queue, the profile rewrite in the build script, and the manifest pin.
-      - name: Setup sccache
-        uses: mozilla-actions/sccache-action@v0.0.10
       - name: Cache Rust artifacts
         uses: Swatinem/rust-cache@v2
         with:
@@ -182,11 +180,6 @@ jobs:
           key: ${{ hashFiles('android/patches/*.patch', 'android/scripts/build-android-ci.sh', 'android/versions.env', 'android/UPSTREAM_COMMIT') }}
           cache-on-failure: true
           save-if: true
-      - name: Enable sccache for cargo
-        run: |
-          echo "RUSTC_WRAPPER=sccache" >> "$GITHUB_ENV"
-          echo "CARGO_INCREMENTAL=0" >> "$GITHUB_ENV"
-          echo "SCCACHE_GHA_ENABLED=true" >> "$GITHUB_ENV"
       - name: Cross-compile native addon
         env:
           ANDROID_NDK_ROOT: ${{ steps.ndk.outputs.ndk-path }}
