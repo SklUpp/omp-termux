@@ -527,7 +527,7 @@ index d028075..20df466 100644
  
  Shared edits need one integration owner; give each task its files{{#unless batchEnabled}} and interfaces{{/unless}}.
 diff --git b/packages/coding-agent/src/registry/agent-lifecycle.ts c/packages/coding-agent/src/registry/agent-lifecycle.ts
-index 6a7b8c7..ecfecdb 100644
+index 6a7b8c7..1ea4225 100644
 --- b/packages/coding-agent/src/registry/agent-lifecycle.ts
 +++ c/packages/coding-agent/src/registry/agent-lifecycle.ts
 @@ -43,7 +43,11 @@ const AGENT_RELEASE_GRACE_MS = 5000;
@@ -756,7 +756,7 @@ index 6a7b8c7..ecfecdb 100644
  					idleTtlMs: prior?.idleTtlMs ?? this.#persistedReviveTtlMs(),
  					revive,
 -					onRelease: prior?.onRelease,
-+					onRelease: built.onRelease ?? prior?.onRelease,
++					onRelease: built?.onRelease ?? prior?.onRelease,
 +					onReviverDropped: prior?.onReviverDropped,
  				};
  				this.#adopted.set(id, adoption);
