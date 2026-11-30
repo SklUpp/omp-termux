@@ -5979,7 +5979,7 @@ index 0000000..f919153
 +	});
 +});
 diff --git b/packages/coding-agent/test/task/persisted-revive.test.ts c/packages/coding-agent/test/task/persisted-revive.test.ts
-index 574e2c5..48d47f3 100644
+index 574e2c5..82d5341 100644
 --- b/packages/coding-agent/test/task/persisted-revive.test.ts
 +++ c/packages/coding-agent/test/task/persisted-revive.test.ts
 @@ -16,6 +16,7 @@ import { Settings } from "@oh-my-pi/pi-coding-agent/config/settings";
@@ -6098,7 +6098,7 @@ index 574e2c5..48d47f3 100644
 +
 +		const ref = createRef(sessionFile);
 +		const reviver = await createFactory(root)(ref);
-+		if (!reviver) throw new Error("Expected a persisted reviver");
++		if (typeof reviver !== "function") throw new Error("Expected a persisted reviver");
 +		await reviver(ref);
 +
 +		const promptOption = capturedOptions?.systemPrompt;
@@ -6278,7 +6278,7 @@ index 574e2c5..48d47f3 100644
 +		try {
 +			await Bun.write(path.join(fixture.base, ISOLATION_OWNER_FILE), JSON.stringify({ pid: other.pid, id: "x" }));
 +			const reviver = await createFactory(fixture.workspace)(createRef(sessionFile));
-+			if (!reviver) throw new Error("Expected a persisted reviver");
++			if (typeof reviver !== "function") throw new Error("Expected a persisted reviver");
 +			await expect(reviver(createRef(sessionFile))).rejects.toThrow(/owned by live omp process/);
 +			// A refused revive leaves the marker and descriptor untouched.
 +			expect((await readIsolationOwner(fixture.base))?.pid).toBe(other.pid);
@@ -6321,7 +6321,7 @@ index 574e2c5..48d47f3 100644
 +		const cleanup = vi.spyOn(worktreeModule, "cleanupIsolation").mockResolvedValue();
 +
 +		const reviver = await createFactory(fixture.workspace)(createRef(sessionFile));
-+		if (!reviver) throw new Error("Expected a persisted reviver");
++		if (typeof reviver !== "function") throw new Error("Expected a persisted reviver");
 +		// Revive claims the moved sandbox; release requires that ownership.
 +		await reviver(createRef(sessionFile));
 +		await reviver.onRelease?.();
