@@ -1016,6 +1016,22 @@ index 1686600..234d7f6 100644
 -	}
 +    fn drop(&mut self) {}
  }
+diff --git a/crates/natives/src/pty/unix.rs b/crates/natives/src/pty/unix.rs
+index 3b1100d..37a7a9c 100644
+--- a/crates/natives/src/pty/unix.rs
++++ b/crates/natives/src/pty/unix.rs
+@@ -51,9 +51,9 @@ pub(super) fn spawn(slave: OwnedFd, spawn: &Spawn<'_>) -> io::Result<Child> {
+ 			if libc::setsid() == -1 {
+ 				return Err(io::Error::last_os_error());
+ 			}
+-			#[cfg(target_os = "linux")]
++			#[cfg(any(target_os = "linux", target_os = "android"))]
+ 			let controlling = libc::ioctl(0, libc::TIOCSCTTY, 0);
+-			#[cfg(not(target_os = "linux"))]
++			#[cfg(not(any(target_os = "linux", target_os = "android")))]
+ 			let controlling = libc::ioctl(0, libc::c_ulong::from(libc::TIOCSCTTY), 0);
+ 			if controlling == -1 {
+ 				return Err(io::Error::last_os_error());
 diff --git a/crates/shell/src/bash/vm/builtins/zsh_mod_rlimits.rs b/crates/shell/src/bash/vm/builtins/zsh_mod_rlimits.rs
 index aab7845..96929b2 100644
 --- a/crates/shell/src/bash/vm/builtins/zsh_mod_rlimits.rs
