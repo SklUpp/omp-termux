@@ -1,8 +1,8 @@
 diff --git a/packages/coding-agent/src/cli/update-cli.ts b/packages/coding-agent/src/cli/update-cli.ts
-index 47af95b..0a6ad7e 100644
+index 2b86955..0d3befc 100644
 --- a/packages/coding-agent/src/cli/update-cli.ts
 +++ b/packages/coding-agent/src/cli/update-cli.ts
-@@ -2318,6 +2318,54 @@ async function runManagedUpdate(
+@@ -2287,6 +2287,54 @@ async function runManagedUpdate(
  	return { kind: "installed", version: installed };
  }
  
@@ -57,7 +57,7 @@ index 47af95b..0a6ad7e 100644
  /**
   * Run the update command.
   *
-@@ -2330,6 +2378,10 @@ async function runManagedUpdate(
+@@ -2299,6 +2347,10 @@ async function runManagedUpdate(
   * fails, or when another update holds the install lock.
   */
  export async function runUpdateCommand(opts: UpdateOptions): Promise<UpdateOutcome> {
@@ -69,24 +69,16 @@ index 47af95b..0a6ad7e 100644
  	const manager = ompPath ? await managedInstallName(ompPath) : undefined;
  	if (manager) {
 diff --git a/packages/coding-agent/src/main.ts b/packages/coding-agent/src/main.ts
-index 78d41d3..fc505a8 100644
+index fa9c4d9..d13f8c4 100644
 --- a/packages/coding-agent/src/main.ts
 +++ b/packages/coding-agent/src/main.ts
-@@ -48,7 +48,7 @@ import { fetchBuild } from "./cli/build-service";
- import { applyStartupCwd } from "./cli/startup-cwd";
- import { runAutoUpdate } from "./cli/auto-update";
- import { managedInstallName } from "./cli/managed-install";
--import { getLatestRelease, isSourceCheckout } from "./cli/update-cli";
-+import { getLatestRelease, isAndroidUpdateHost, isSourceCheckout } from "./cli/update-cli";
- import { findConfigFile } from "./config";
- import { cfgNoJudge, cfgNoSpotlight, cfgOffline } from "./config/auxiliary-model-policy";
- import { ModelRegistry } from "./config/model-registry";
-@@ -273,6 +273,11 @@ async function checkForNewVersion(currentVersion: string): Promise<string | unde
+@@ -296,6 +296,12 @@ async function checkForNewVersion(currentVersion: string): Promise<string | unde
  	if (!cfgStartupCheckUpdate.get(settings) && !cfgUpdateAuto.get(settings)) {
  		return;
  	}
 +	// Android updates only through the port installer; `omp update` refuses, so
 +	// a "run omp update" notification would be wrong advice.
++	const { isAndroidUpdateHost } = require("./cli/update-cli") as typeof UpdateCli;
 +	if (isAndroidUpdateHost()) {
 +		return;
 +	}
@@ -94,10 +86,10 @@ index 78d41d3..fc505a8 100644
  		// Checkouts update through git and a manager (Tern) updates its omp itself:
  		// "run omp update" would be wrong advice for both.
 diff --git a/packages/coding-agent/src/modes/controllers/command-controller.ts b/packages/coding-agent/src/modes/controllers/command-controller.ts
-index 5c84636..eb058cf 100644
+index eca841c..5d27eb3 100644
 --- a/packages/coding-agent/src/modes/controllers/command-controller.ts
 +++ b/packages/coding-agent/src/modes/controllers/command-controller.ts
-@@ -479,12 +479,15 @@ export class CommandController {
+@@ -485,12 +485,15 @@ export class CommandController {
  				this.ctx.showError("Advisor has no history yet.");
  				return;
  			}
@@ -119,10 +111,10 @@ index 5c84636..eb058cf 100644
  	}
  
 diff --git a/packages/coding-agent/src/modes/controllers/event-controller.ts b/packages/coding-agent/src/modes/controllers/event-controller.ts
-index 9d3673f..3b04269 100644
+index 4aadff1..2325d28 100644
 --- a/packages/coding-agent/src/modes/controllers/event-controller.ts
 +++ b/packages/coding-agent/src/modes/controllers/event-controller.ts
-@@ -47,6 +47,7 @@ import type { NotificationRule } from "../../session/transcript/ttsr-notificatio
+@@ -49,6 +49,7 @@ import type { NotificationRule } from "../../session/transcript/ttsr-notificatio
  import { PROPOSE_COMMAND_NAME } from "../../tools/details/resolve";
  import type { TodoPhase } from "../../tools/details/todo";
  import { proposeDispatchDetails } from "../../tools/resolve";
@@ -130,7 +122,7 @@ index 9d3673f..3b04269 100644
  import { cfgSpeechEnabled, cfgSpeechMode } from "../../tts/settings";
  import { SpeechEnhancer } from "../../tts/speech-enhancer";
  import { vocalizer } from "../../tts/vocalizer";
-@@ -2911,6 +2912,11 @@ export class EventController {
+@@ -3001,6 +3002,11 @@ export class EventController {
  			type: "error",
  			actions: "focus",
  		});
@@ -142,7 +134,7 @@ index 9d3673f..3b04269 100644
  	}
  
  	sendCompletionNotification(event: Extract<AgentSessionEvent, { type: "agent_end" }>): void {
-@@ -2936,5 +2942,8 @@ export class EventController {
+@@ -3026,5 +3032,8 @@ export class EventController {
  			type: "completion",
  			actions: "focus",
  		});
@@ -152,10 +144,10 @@ index 9d3673f..3b04269 100644
  	}
  }
 diff --git a/packages/coding-agent/src/modes/controllers/input-controller.ts b/packages/coding-agent/src/modes/controllers/input-controller.ts
-index c75e54d..9d9246f 100644
+index bf37462..cf01071 100644
 --- a/packages/coding-agent/src/modes/controllers/input-controller.ts
 +++ b/packages/coding-agent/src/modes/controllers/input-controller.ts
-@@ -3131,14 +3131,14 @@ export class InputController {
+@@ -3151,14 +3151,14 @@ export class InputController {
  			this.ctx.showStatus("Nothing to copy");
  			return;
  		}
@@ -178,7 +170,7 @@ index c75e54d..9d9246f 100644
  	}
  
  	/** Copy current prompt text to system clipboard. */
-@@ -3148,14 +3148,12 @@ export class InputController {
+@@ -3168,14 +3168,12 @@ export class InputController {
  			this.ctx.showStatus("Nothing to copy");
  			return;
  		}
@@ -200,22 +192,22 @@ index c75e54d..9d9246f 100644
  
  	cycleThinkingLevel(): void {
 diff --git a/packages/coding-agent/src/modes/controllers/selector-controller.ts b/packages/coding-agent/src/modes/controllers/selector-controller.ts
-index 969f4a2..895ad74 100644
+index 09c4959..6ed4538 100644
 --- a/packages/coding-agent/src/modes/controllers/selector-controller.ts
 +++ b/packages/coding-agent/src/modes/controllers/selector-controller.ts
-@@ -1660,8 +1660,10 @@ export class SelectorController {
- 								this.ctx.showStatus("Nothing to copy in that item");
- 								return;
- 							}
--							void copyToClipboard(content);
--							this.ctx.showStatus(`Copied ${label} to clipboard`);
-+							copyToClipboard(content).then(
-+								() => this.ctx.showStatus(`Copied ${label} to clipboard`),
-+								() => this.ctx.showWarning("Failed to copy to clipboard"),
-+							);
- 						},
- 						onOpen: (href, label) => {
- 							done();
+@@ -1730,8 +1730,10 @@ export class SelectorController {
+ 									this.ctx.showStatus("Nothing to copy in that item");
+ 									return;
+ 								}
+-								void copyToClipboard(content);
+-								this.ctx.showStatus(`Copied ${label} to clipboard`);
++								copyToClipboard(content).then(
++									() => this.ctx.showStatus(`Copied ${label} to clipboard`),
++									() => this.ctx.showWarning("Failed to copy to clipboard"),
++								);
+ 							},
+ 							onOpen: (href, label) => {
+ 								done();
 diff --git a/packages/coding-agent/src/modes/controllers/todo-command-controller.ts b/packages/coding-agent/src/modes/controllers/todo-command-controller.ts
 index ff063dc..7c4e040 100644
 --- a/packages/coding-agent/src/modes/controllers/todo-command-controller.ts
@@ -238,112 +230,27 @@ index ff063dc..7c4e040 100644
  
  	#resolveTodoPath(rest: string): string {
 diff --git a/packages/coding-agent/src/slash-commands/builtin-collaboration.ts b/packages/coding-agent/src/slash-commands/builtin-collaboration.ts
-index c868555..e17d0dc 100644
+index b21ba4d..da23feb 100644
 --- a/packages/coding-agent/src/slash-commands/builtin-collaboration.ts
 +++ b/packages/coding-agent/src/slash-commands/builtin-collaboration.ts
-@@ -588,59 +588,60 @@ export const BUILTIN_COLLABORATION_SLASH_COMMANDS: ReadonlyArray<SlashCommandSpe
- 		description: "Pick text or code from the conversation to copy",
+@@ -602,6 +602,7 @@ export const BUILTIN_COLLABORATION_SLASH_COMMANDS: ReadonlyArray<SlashCommandSpe
  		allowArgs: true,
  		handleTui: async (command, runtime) => {
--			const arg = command.args.trim().toLowerCase();
--			if (!arg) {
--				runtime.ctx.showCopySelector();
--				clearSubmittedText(runtime);
--				return;
--			}
--			if (arg === "code") {
--				const block = extractLastCodeBlock(runtime.ctx.viewSession.messages);
--				if (!block) {
--					runtime.ctx.showStatus("No code block to copy.");
--					clearSubmittedText(runtime);
+ 			const arg = command.args.trim().toLowerCase();
 +			try {
-+				const arg = command.args.trim().toLowerCase();
-+				if (!arg) {
-+					runtime.ctx.showCopySelector();
- 					return;
- 				}
--				await copyToClipboard(block.code);
--				runtime.ctx.showStatus("Copied code block to clipboard");
--				clearSubmittedText(runtime);
--				return;
--			}
--			if (arg === "cmd" || arg === "command") {
--				const lastCommand = extractLastCommand(runtime.ctx.viewSession.messages);
--				if (!lastCommand) {
--					runtime.ctx.showStatus("No command to copy.");
--					clearSubmittedText(runtime);
-+				if (arg === "code") {
-+					const block = extractLastCodeBlock(runtime.ctx.viewSession.messages);
-+					if (!block) {
-+						runtime.ctx.showStatus("No code block to copy.");
-+						return;
-+					}
-+					await copyToClipboard(block.code);
-+					runtime.ctx.showStatus("Copied code block to clipboard");
- 					return;
- 				}
--				await copyToClipboard(lastCommand.code);
--				runtime.ctx.showStatus(`Copied ${lastCommand.kind === "bash" ? "bash command" : "eval code"} to clipboard`);
--				clearSubmittedText(runtime);
--				return;
--			}
--			if (arg === "link" || arg === "url") {
--				const link = extractLastLink(runtime.ctx.viewSession.messages);
--				if (!link) {
--					runtime.ctx.showStatus("No link to copy.");
--					clearSubmittedText(runtime);
-+				if (arg === "cmd" || arg === "command") {
-+					const lastCommand = extractLastCommand(runtime.ctx.viewSession.messages);
-+					if (!lastCommand) {
-+						runtime.ctx.showStatus("No command to copy.");
-+						return;
-+					}
-+					await copyToClipboard(lastCommand.code);
-+					runtime.ctx.showStatus(
-+						`Copied ${lastCommand.kind === "bash" ? "bash command" : "eval code"} to clipboard`,
-+					);
- 					return;
- 				}
--				await copyToClipboard(link.href);
--				runtime.ctx.showStatus("Copied link to clipboard");
--				clearSubmittedText(runtime);
--				return;
--			}
--			if (arg === "local") {
--				// Created first, so the copied path is one to cd into or drop files in.
--				const localRoot = runtime.ctx.session.localRoot;
--				await fs.mkdir(localRoot, { recursive: true });
--				await copyToClipboard(localRoot);
--				runtime.ctx.showStatus(`Copied ${shortenPath(localRoot)} to clipboard`);
-+				if (arg === "link" || arg === "url") {
-+					const link = extractLastLink(runtime.ctx.viewSession.messages);
-+					if (!link) {
-+						runtime.ctx.showStatus("No link to copy.");
-+						return;
-+					}
-+					await copyToClipboard(link.href);
-+					runtime.ctx.showStatus("Copied link to clipboard");
-+					return;
-+				}
-+				if (arg === "local") {
-+					// Created first, so the copied path is one to cd into or drop files in.
-+					const localRoot = runtime.ctx.session.localRoot;
-+					await fs.mkdir(localRoot, { recursive: true });
-+					await copyToClipboard(localRoot);
-+					runtime.ctx.showStatus(`Copied ${shortenPath(localRoot)} to clipboard`);
-+					return;
-+				}
-+				runtime.ctx.showStatus("Usage: /copy [code|cmd|link|local]");
-+			} catch (error) {
-+				// A rejected copy must not escape as an unhandled rejection and
-+				// leave the draft in the editor without any feedback.
-+				runtime.ctx.showWarning(`Copy failed: ${errorMessage(error)}`);
-+			} finally {
+ 			if (!arg) {
  				clearSubmittedText(runtime);
--				return;
+ 				await runtime.ctx.showCopySelector();
+@@ -654,6 +655,12 @@ export const BUILTIN_COLLABORATION_SLASH_COMMANDS: ReadonlyArray<SlashCommandSpe
  			}
--			runtime.ctx.showStatus("Usage: /copy [code|cmd|link|local]");
--			clearSubmittedText(runtime);
+ 			runtime.ctx.showStatus("Usage: /copy [code|cmd|link|local]");
+ 			clearSubmittedText(runtime);
++			} catch (error) {
++				// A rejected copy must not escape as an unhandled rejection and leave
++				// the draft in the editor without feedback.
++				runtime.ctx.showWarning(`Copy failed: ${errorMessage(error)}`);
++				clearSubmittedText(runtime);
++			}
  		},
  	},
  	{
@@ -527,10 +434,10 @@ index f7af99a..0549112 100644
  	}
  }
 diff --git a/packages/coding-agent/src/tools/browser/launch.ts b/packages/coding-agent/src/tools/browser/launch.ts
-index dc9eac1..18cd6ba 100644
+index 7e246ab..4e62f4a 100644
 --- a/packages/coding-agent/src/tools/browser/launch.ts
 +++ b/packages/coding-agent/src/tools/browser/launch.ts
-@@ -343,8 +343,11 @@ async function loadBrowsers(): Promise<typeof BrowsersNs> {
+@@ -367,8 +367,11 @@ async function loadBrowsers(): Promise<typeof BrowsersNs> {
   * link clicks (#8673). Chrome for Testing uses a dedicated bundle id
   * (`com.google.chrome.for.testing`) that is never a user's default handler;
   * system Chrome is used on macOS only when Chrome for Testing cannot be
@@ -544,7 +451,7 @@ index dc9eac1..18cd6ba 100644
   * cached under ~/.omp/puppeteer (getPuppeteerDir). Returns undefined when
   * platform detection fails (puppeteer default resolution takes over).
   * Exported so real-browser tests can probe launchability and skip on hosts
-@@ -353,7 +356,31 @@ async function loadBrowsers(): Promise<typeof BrowsersNs> {
+@@ -377,7 +380,31 @@ async function loadBrowsers(): Promise<typeof BrowsersNs> {
  let chromiumExecutablePromise: Promise<string | undefined> | undefined;
  export async function ensureChromiumExecutable(): Promise<string | undefined> {
  	const envPath = process.env.PUPPETEER_EXECUTABLE_PATH;
@@ -577,7 +484,7 @@ index dc9eac1..18cd6ba 100644
  	// macOS: never route a background daemon through the user's GUI Chrome
  	// bundle; prefer the isolated Chrome for Testing binary instead (#8673).
  	const preferManagedChromium = process.platform === "darwin";
-@@ -495,14 +522,16 @@ function isExecutableFile(p: string): boolean {
+@@ -519,14 +546,16 @@ function isExecutableFile(p: string): boolean {
  async function isChromiumExecutable(p: string): Promise<boolean> {
  	if (!isExecutableFile(p)) return false;
  	// The version probe below launches the candidate. It exists to reject
@@ -602,7 +509,7 @@ index dc9eac1..18cd6ba 100644
  	try {
  		const probeTimeoutMs = 3000;
  		const proc = Bun.spawn([p, "--version"], {
-@@ -583,6 +612,25 @@ function systemChromiumCandidates(
+@@ -666,6 +695,25 @@ function systemChromiumCandidates(
  			);
  			break;
  		}
@@ -807,36 +714,29 @@ index 0000000..f8636bf
 +	return { ok: false, error: "OOM adjust not available or denied" };
 +}
 diff --git a/packages/coding-agent/src/utils/clipboard.ts b/packages/coding-agent/src/utils/clipboard.ts
-index 5c40d66..7b606e5 100644
+index 253153d..3bd393e 100644
 --- a/packages/coding-agent/src/utils/clipboard.ts
 +++ b/packages/coding-agent/src/utils/clipboard.ts
-@@ -126,10 +126,24 @@ let macClipboardWrite = Promise.resolve();
-  * The OSC 52 goes through `writeTerminalSequence`, so it cannot tear a TUI
-  * frame; from a worker thread it is skipped and only the native copy runs.
-  *
-+ * Resolves once at least one channel actually emitted or accepted the text:
-+ * OSC 52 written to a TTY on the main thread, `termux-clipboard-set`, `pbcopy`,
-+ * or the native bridge. A worker thread cannot emit OSC 52, and a swallowed
-+ * stdout write does not count. Rejects when every channel failed, so a caller
-+ * cannot claim the copy succeeded when nothing received the text (for example
-+ * Termux without `termux-api` and no TTY for OSC 52). OSC 52 is still
-+ * best-effort even when emitted: the external terminal may ignore it.
-+ *
-  * @param text - UTF-8 text to place on the clipboard.
-+ * @throws Error when no channel accepted the text.
-  */
- export async function copyToClipboard(text: string): Promise<void> {
--	if (process.stdout.isTTY) writeTerminalSequence(`\x1b]52;c;${Buffer.from(text).toString("base64")}\x07`);
-+	// `writeTerminalSequence` reports whether it actually emitted the sequence:
-+	// a Bun worker cannot reach the main thread's terminal, and a closed stdout
-+	// is swallowed, so neither may count as delivery.
-+	const osc52Emitted =
-+		process.stdout.isTTY && writeTerminalSequence(`\x1b]52;c;${Buffer.from(text).toString("base64")}\x07`);
-+	let delivered = osc52Emitted;
+@@ -134,12 +134,17 @@ export async function copyToClipboard(
+ 	text: string,
+ 	options?: { terminalOnly?: boolean; passthrough?: boolean },
+ ): Promise<void> {
++	let delivered = false;
+ 	if (process.stdout.isTTY) {
+ 		const osc = `\x1b]52;c;${Buffer.from(text).toString("base64")}\x07`;
+ 		const driver = options?.passthrough ? activeTerminalDriver() : null;
+ 		const wrapped = driver?.passthrough(osc) ?? osc;
+ 		// tmux may accept OSC 52 into its paste buffer even when passthrough is disabled.
+-		writeTerminalSequence(wrapped !== osc && driver?.capabilities.multiplexer === "tmux" ? osc + wrapped : wrapped);
++		// A worker thread and a closed stdout cannot deliver the sequence, so only a
++		// real write counts as a successful copy.
++		delivered = writeTerminalSequence(
++			wrapped !== osc && driver?.capabilities.multiplexer === "tmux" ? osc + wrapped : wrapped,
++		);
+ 	}
  
- 	// Keep pbcopy, document-header writes, and native fallbacks in invocation order.
- 	let releaseWrite: (() => void) | undefined;
-@@ -146,9 +160,13 @@ export async function copyToClipboard(text: string): Promise<void> {
+ 	// A selection made over SSH belongs to the client, never to a desktop on the server.
+@@ -160,9 +165,13 @@ export async function copyToClipboard(
  		if (process.env.TERMUX_VERSION) {
  			try {
  				await spawnCapture(["termux-clipboard-set"], { input: text, timeoutMs: 5000 });
@@ -852,7 +752,7 @@ index 5c40d66..7b606e5 100644
  			}
  		}
  		// macOS: prefer `pbcopy` over the in-process AppKit write, mirroring the
-@@ -174,15 +192,21 @@ export async function copyToClipboard(text: string): Promise<void> {
+@@ -188,15 +197,21 @@ export async function copyToClipboard(
  					timeoutMs: 5000,
  					env: { ...process.env, LANG: "en_US.UTF-8", LC_ALL: "en_US.UTF-8" },
  				});
@@ -2096,10 +1996,10 @@ index 0000000..7720ed1
 +	});
 +});
 diff --git a/packages/coding-agent/test/utils/clipboard-osc52.test.ts b/packages/coding-agent/test/utils/clipboard-osc52.test.ts
-index d97edd1..c01a5a4 100644
+index 093e457..ca8904c 100644
 --- a/packages/coding-agent/test/utils/clipboard-osc52.test.ts
 +++ b/packages/coding-agent/test/utils/clipboard-osc52.test.ts
-@@ -56,6 +56,7 @@ describe("copyToClipboard OSC 52 routing", () => {
+@@ -63,6 +63,7 @@ describe("copyToClipboard OSC 52 routing", () => {
  		const worker = new Worker(new URL("../fixtures/clipboard-worker-copy.ts", import.meta.url).href, {
  			type: "module",
  		});
@@ -2107,7 +2007,7 @@ index d97edd1..c01a5a4 100644
  		const report = Promise.withResolvers<{ stdout: string[]; nativeCopies: string[] }>();
  		worker.addEventListener("message", event => report.resolve(event.data));
  		worker.addEventListener("error", event => report.reject(event.error ?? new Error(event.message)));
-@@ -67,4 +68,24 @@ describe("copyToClipboard OSC 52 routing", () => {
+@@ -74,4 +75,24 @@ describe("copyToClipboard OSC 52 routing", () => {
  			worker.terminate();
  		}
  	});

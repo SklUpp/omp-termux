@@ -1,7 +1,7 @@
-diff --git a/packages/coding-agent/src/cli/worktree-cli.ts b/packages/coding-agent/src/cli/worktree-cli.ts
+diff --git b/packages/coding-agent/src/cli/worktree-cli.ts c/packages/coding-agent/src/cli/worktree-cli.ts
 index c2610f2..65f024f 100644
---- a/packages/coding-agent/src/cli/worktree-cli.ts
-+++ b/packages/coding-agent/src/cli/worktree-cli.ts
+--- b/packages/coding-agent/src/cli/worktree-cli.ts
++++ c/packages/coding-agent/src/cli/worktree-cli.ts
 @@ -5,10 +5,19 @@ import * as vcs from "@oh-my-pi/pi-natives/vcs";
  import { isEnoent } from "@oh-my-pi/pi-utils";
  import chalk from "@oh-my-pi/pi-utils/chalk";
@@ -207,10 +207,10 @@ index c2610f2..65f024f 100644
  	} else if (entry.kind === "empty") {
  		parts.push("legacy project shell");
  	} else {
-diff --git a/packages/coding-agent/src/commands/worktree.ts b/packages/coding-agent/src/commands/worktree.ts
+diff --git b/packages/coding-agent/src/commands/worktree.ts c/packages/coding-agent/src/commands/worktree.ts
 index 72c4f06..1262bfb 100644
---- a/packages/coding-agent/src/commands/worktree.ts
-+++ b/packages/coding-agent/src/commands/worktree.ts
+--- b/packages/coding-agent/src/commands/worktree.ts
++++ c/packages/coding-agent/src/commands/worktree.ts
 @@ -5,7 +5,7 @@
  import { getProjectDir } from "@oh-my-pi/pi-utils";
  import { Args, Command, Flags } from "@oh-my-pi/pi-utils/cli";
@@ -268,10 +268,10 @@ index 72c4f06..1262bfb 100644
  		if (args.action === "clear") {
  			const { failed } = await clearWorktrees({
  				all: flags.all ?? false,
-diff --git a/packages/coding-agent/src/config/settings-ui.ts b/packages/coding-agent/src/config/settings-ui.ts
+diff --git b/packages/coding-agent/src/config/settings-ui.ts c/packages/coding-agent/src/config/settings-ui.ts
 index e7bfd6f..b5d0cde 100644
---- a/packages/coding-agent/src/config/settings-ui.ts
-+++ b/packages/coding-agent/src/config/settings-ui.ts
+--- b/packages/coding-agent/src/config/settings-ui.ts
++++ c/packages/coding-agent/src/config/settings-ui.ts
 @@ -14,7 +14,7 @@ import { cfgMemoryBackend } from "../memory-backend/settings";
  import { cfgComposerPredictions, cfgTuiVimMode } from "../modes/settings";
  import { cfgAdvisorEnabled } from "../advisor/settings";
@@ -289,19 +289,19 @@ index e7bfd6f..b5d0cde 100644
  	// These editors write the global layer; hide them so a project-supplied list is never promoted to global.
  	contextFilesExtraNotProject: whenSettings(s => cfgContextFilesExtra.provenance(s) !== "project"),
  	restrictedFoldersNotProject: whenSettings(s => cfgToolsRestrictedFolders.provenance(s) !== "project"),
-diff --git a/packages/coding-agent/src/internal-urls/agent-protocol.ts b/packages/coding-agent/src/internal-urls/agent-protocol.ts
-index 2145b8c..1b2ba44 100644
---- a/packages/coding-agent/src/internal-urls/agent-protocol.ts
-+++ b/packages/coding-agent/src/internal-urls/agent-protocol.ts
+diff --git b/packages/coding-agent/src/internal-urls/agent-protocol.ts c/packages/coding-agent/src/internal-urls/agent-protocol.ts
+index b2f181d..ba56c4b 100644
+--- b/packages/coding-agent/src/internal-urls/agent-protocol.ts
++++ c/packages/coding-agent/src/internal-urls/agent-protocol.ts
 @@ -32,6 +32,7 @@ import { executeSend, isIrcEnabled } from "../irc/messaging";
  import { agentMesh } from "../irc/mesh";
- import { formatPeerAddress, type PeerAddress } from "../irc/mesh-protocol";
+ import { formatPeerAddress, type MeshPeer, type PeerAddress } from "../irc/mesh-protocol";
  import type { AgentKindModelChange, AgentModelChange, AgentSessionHandle } from "../session/agent-session-handle";
 +import { isDeferredIntegrationSignal } from "../task/deferred-integration";
  import { discoverAgents, getAgent } from "../task/discovery";
  import { cfgTaskAgentModelOverrides, cfgTaskCrossInstance, cfgTaskDisabledAgents } from "../task/settings";
  import { spawnDenial } from "../task/spawn-policy";
-@@ -377,6 +378,13 @@ export class AgentProtocolHandler implements ProtocolHandler {
+@@ -391,6 +392,13 @@ export class AgentProtocolHandler implements ProtocolHandler {
  		const progress = url.searchParams.has("progress");
  		if (progress && to === "all") throw new Error("agent://all broadcasts cannot be ?progress updates.");
  		if (!content.trim()) throw new Error("agent:// messages require non-empty content.");
@@ -315,31 +315,31 @@ index 2145b8c..1b2ba44 100644
  		// A spawn waiting for a slot (or still opening its session) has a job but
  		// no live session yet: hold the message for its run to take on start.
  		const recipient = registry.get(to);
-diff --git a/packages/coding-agent/src/internal-urls/router.ts b/packages/coding-agent/src/internal-urls/router.ts
-index 08f4fac..c1d79dd 100644
---- a/packages/coding-agent/src/internal-urls/router.ts
-+++ b/packages/coding-agent/src/internal-urls/router.ts
-@@ -34,6 +34,7 @@ import { RuleProtocolHandler } from "./rule-protocol";
- import { SecurityProtocolHandler } from "./security-protocol";
- import { SkillProtocolHandler } from "./skill-protocol";
- import { SshProtocolHandler } from "./ssh-protocol";
+diff --git b/packages/coding-agent/src/internal-urls/router.ts c/packages/coding-agent/src/internal-urls/router.ts
+index dd4283f..27063db 100644
+--- b/packages/coding-agent/src/internal-urls/router.ts
++++ c/packages/coding-agent/src/internal-urls/router.ts
+@@ -50,6 +50,7 @@ import type {
+ 	WriteContext,
+ } from "./types";
+ import { VaultProtocolHandler } from "./vault-protocol";
 +import { WorktreeProtocolHandler } from "./worktree-protocol";
- import type {
- 	InternalResource,
- 	InternalUrl,
-@@ -104,6 +105,7 @@ export class InternalUrlRouter {
- 		this.register(new HistoryProtocolHandler());
+ import { splitInternalUrlSel } from "../tools/details/read";
+ 
+ /** A URL whose scheme lets `edit` update it in place through a local mirror (`spec.write.edits`). */
+@@ -115,6 +116,7 @@ export class InternalUrlRouter {
+ 		this.register(new SessionProtocolHandler());
  		this.register(new LocalProtocolHandler());
  		this.register(new ProcProtocolHandler());
 +		this.register(new WorktreeProtocolHandler());
  		this.register(new CfgProtocolHandler());
  		this.register(new SshProtocolHandler());
  		// Reserved OMP-owned security-analysis namespace; vendor adapters normalize into its store.
-diff --git b/packages/coding-agent/src/internal-urls/worktree-protocol.ts b/packages/coding-agent/src/internal-urls/worktree-protocol.ts
+diff --git c/packages/coding-agent/src/internal-urls/worktree-protocol.ts c/packages/coding-agent/src/internal-urls/worktree-protocol.ts
 new file mode 100644
 index 0000000..429b37c
 --- /dev/null
-+++ b/packages/coding-agent/src/internal-urls/worktree-protocol.ts
++++ c/packages/coding-agent/src/internal-urls/worktree-protocol.ts
 @@ -0,0 +1,101 @@
 +/**
 + * Protocol handler for `worktree://`: the isolation manager's explicit
@@ -442,17 +442,17 @@ index 0000000..429b37c
 +	}
 +	return id;
 +}
-diff --git b/packages/coding-agent/src/prompts/internal-urls/worktree.md b/packages/coding-agent/src/prompts/internal-urls/worktree.md
+diff --git c/packages/coding-agent/src/prompts/internal-urls/worktree.md c/packages/coding-agent/src/prompts/internal-urls/worktree.md
 new file mode 100644
 index 0000000..c41f9b6
 --- /dev/null
-+++ b/packages/coding-agent/src/prompts/internal-urls/worktree.md
++++ c/packages/coding-agent/src/prompts/internal-urls/worktree.md
 @@ -0,0 +1 @@
 +`worktree://<id>`: isolation manager for agent `<id>`'s retained workspace. Write `/integrate` (verbatim) with `write` to capture its latest changes and merge them into the parent repository recorded at spawn; only the same parent session that spawned it may signal. A running agent is refused, conflicts leave the workspace and artifacts intact, and a repeat signal after success is a no-op. Reading this URL only describes the handoff; use `history://<id>` for status and `agent://<id>` for output.
-diff --git a/packages/coding-agent/src/prompts/tools/eval-agents.md b/packages/coding-agent/src/prompts/tools/eval-agents.md
+diff --git b/packages/coding-agent/src/prompts/tools/eval-agents.md c/packages/coding-agent/src/prompts/tools/eval-agents.md
 index efa1df9..4b7ee65 100644
---- a/packages/coding-agent/src/prompts/tools/eval-agents.md
-+++ b/packages/coding-agent/src/prompts/tools/eval-agents.md
+--- b/packages/coding-agent/src/prompts/tools/eval-agents.md
++++ c/packages/coding-agent/src/prompts/tools/eval-agents.md
 @@ -26,6 +26,7 @@ await agent(prompt, { agent?, label?, schema?, schemaMode?, isolated?, apply?, m
    - `{{#if py}}schema_mode{{else}}schemaMode{{/if}}`: "permissive" warns after retries, "strict" fails; omitted → session setting, else "permissive".
    - `isolated` runs it in a worktree (requires `task.isolation.enabled`).
@@ -461,10 +461,10 @@ index efa1df9..4b7ee65 100644
    - `{{#if py}}merge=False{{else}}merge: false{{/if}}` forces patch mode, otherwise `task.isolation.merge` decides.
  {{#if evalTools}}
    - `tools`: names of tools you defined with {{#ifAll py js}}`@tool` / `tool(fn)`{{else}}{{#if py}}`@tool`{{else}}`tool(fn)`{{/if}}{{/ifAll}} that the child may call.
-diff --git a/packages/coding-agent/src/prompts/tools/isolation-summary.md b/packages/coding-agent/src/prompts/tools/isolation-summary.md
+diff --git b/packages/coding-agent/src/prompts/tools/isolation-summary.md c/packages/coding-agent/src/prompts/tools/isolation-summary.md
 index 69378db..3abd33f 100644
---- a/packages/coding-agent/src/prompts/tools/isolation-summary.md
-+++ b/packages/coding-agent/src/prompts/tools/isolation-summary.md
+--- b/packages/coding-agent/src/prompts/tools/isolation-summary.md
++++ c/packages/coding-agent/src/prompts/tools/isolation-summary.md
 @@ -14,6 +14,19 @@ Isolation: no changes captured.
  {{/if}}
  {{#list nestedPatchPaths prefix="- nested repository patch: `" suffix="`"}}{{this}}{{/list}}
@@ -492,10 +492,10 @@ index 69378db..3abd33f 100644
 +{{#if retainedDir}}
 +Isolation workspace retained at `{{retainedDir}}`; revive and release the agent to capture its changes. `omp worktree clear` never deletes it.
 +{{/if}}
-diff --git a/packages/coding-agent/src/prompts/tools/task-follow-up.md b/packages/coding-agent/src/prompts/tools/task-follow-up.md
+diff --git b/packages/coding-agent/src/prompts/tools/task-follow-up.md c/packages/coding-agent/src/prompts/tools/task-follow-up.md
 index 090e627..02aa310 100644
---- a/packages/coding-agent/src/prompts/tools/task-follow-up.md
-+++ b/packages/coding-agent/src/prompts/tools/task-follow-up.md
+--- b/packages/coding-agent/src/prompts/tools/task-follow-up.md
++++ c/packages/coding-agent/src/prompts/tools/task-follow-up.md
 @@ -6,7 +6,8 @@
  {{/if}}
  {{else}}
@@ -506,10 +506,10 @@ index 090e627..02aa310 100644
  {{else}}
  {{#if resumable}}
  {{agentId}} is now idle — {{#if ircEnabled}}message it via `write agent://{{agentId}}` to follow up; {{/if}}transcript at history://{{agentId}}
-diff --git a/packages/coding-agent/src/prompts/tools/task.md b/packages/coding-agent/src/prompts/tools/task.md
-index fbd03c0..09dce41 100644
---- a/packages/coding-agent/src/prompts/tools/task.md
-+++ b/packages/coding-agent/src/prompts/tools/task.md
+diff --git b/packages/coding-agent/src/prompts/tools/task.md c/packages/coding-agent/src/prompts/tools/task.md
+index d028075..20df466 100644
+--- b/packages/coding-agent/src/prompts/tools/task.md
++++ c/packages/coding-agent/src/prompts/tools/task.md
 @@ -82,10 +82,15 @@ Run one agent synchronously.
  {{/if}}
  {{#if isolationEnabled}}
@@ -526,10 +526,10 @@ index fbd03c0..09dce41 100644
  {{/if}}
  
  Shared edits need one integration owner; give each task its files{{#unless batchEnabled}} and interfaces{{/unless}}.
-diff --git a/packages/coding-agent/src/registry/agent-lifecycle.ts b/packages/coding-agent/src/registry/agent-lifecycle.ts
-index 2d8950f..e589db9 100644
---- a/packages/coding-agent/src/registry/agent-lifecycle.ts
-+++ b/packages/coding-agent/src/registry/agent-lifecycle.ts
+diff --git b/packages/coding-agent/src/registry/agent-lifecycle.ts c/packages/coding-agent/src/registry/agent-lifecycle.ts
+index 6a7b8c7..ecfecdb 100644
+--- b/packages/coding-agent/src/registry/agent-lifecycle.ts
++++ c/packages/coding-agent/src/registry/agent-lifecycle.ts
 @@ -43,7 +43,11 @@ const AGENT_RELEASE_GRACE_MS = 5000;
  
  async function persistAgentTombstone(sessionFile: string): Promise<void> {
@@ -543,19 +543,26 @@ index 2d8950f..e589db9 100644
  	} catch (error) {
  		if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
  	}
-@@ -65,18 +69,33 @@ async function removeAgentTombstone(id: string, sessionFile: string): Promise<vo
+@@ -65,15 +69,25 @@ async function removeAgentTombstone(id: string, sessionFile: string): Promise<vo
   * Builds a reviver for a `parked` ref restored from disk (Agent Hub scan,
   * collab mirror, resumed process) that carries a sessionFile but no in-memory
-  * adoption. Returns undefined when the ref cannot be faithfully rebuilt (no
-- * persisted session contract, or its workspace is gone). Injected from the
-- * top-level session so this manager stays free of sdk/SessionManager imports.
+  * adoption. Returns undefined when the ref cannot be rebuilt right now (no
+- * persisted session contract, or its workspace is gone), or a
+- * {@link PersistedReviveRefusal} when it can never be revived by design (e.g. an
+- * isolated run); the manager remembers that refusal and serves later wakes
+- * from it without re-running the factory. Injected from the top-level session
+- * so this manager stays free of sdk/SessionManager imports.
 + * persisted session contract) and throws with the precise cause when it looks
-+ * revivable but is not (missing/corrupt isolation state, moved workspace).
-+ * Injected from the top-level session so this manager stays free of
-+ * sdk/SessionManager imports.
++ * revivable but is not (missing/corrupt isolation state, moved workspace), or a
++ * {@link PersistedReviveRefusal} when it can never be revived by design; the
++ * manager remembers that refusal and serves later wakes from it without
++ * re-running the factory. Injected from the top-level session so this manager
++ * stays free of sdk/SessionManager imports.
   */
--export type PersistedSubagentReviverFactory = (ref: AgentRef) => Promise<AgentReviver | undefined>;
-+export type PersistedSubagentReviverFactory = (ref: AgentRef) => Promise<PersistedSubagentReviver | undefined>;
+ export type PersistedSubagentReviverFactory = (
+ 	ref: AgentRef,
+-) => Promise<AgentReviver | PersistedReviveRefusal | undefined>;
++) => Promise<PersistedSubagentReviver | PersistedReviveRefusal | undefined>;
 +
 +/**
 + * A cold reviver with the release it owns. The release rides on the reviver
@@ -566,8 +573,9 @@ index 2d8950f..e589db9 100644
 +	onRelease?: (opts?: { retain?: boolean }) => Promise<void>;
 +};
  
- export interface AdoptOptions {
- 	/** TTL before an idle agent is parked. <= 0 disables parking. */
+ /** Permanent, by-design refusal to revive a persisted subagent; `reason` completes "cannot be resumed: …". */
+ export interface PersistedReviveRefusal {
+@@ -85,8 +99,12 @@ export interface AdoptOptions {
  	idleTtlMs: number;
  	/** Recreates a live AgentSession from the ref's sessionFile after parking. */
  	revive?: AgentReviver;
@@ -582,7 +590,7 @@ index 2d8950f..e589db9 100644
  	/**
  	 * Called once when this adoption stops holding `revive` — released, replaced by
  	 * a re-adopt, removed from the registry, or its reviver forgotten — so whoever
-@@ -89,7 +108,7 @@ interface AdoptedAgent {
+@@ -99,7 +117,7 @@ interface AdoptedAgent {
  	ref: AgentRef;
  	idleTtlMs: number;
  	revive?: AgentReviver;
@@ -591,7 +599,7 @@ index 2d8950f..e589db9 100644
  	onReviverDropped?: () => void;
  	timer?: NodeJS.Timeout;
  }
-@@ -143,6 +162,12 @@ export interface AgentReleaseOptions {
+@@ -153,6 +171,12 @@ export interface AgentReleaseOptions {
  	tombstone?: boolean;
  	/** Forwarded to the live session's dispose (e.g. the reason its `session_exit` record carries). */
  	dispose?: AgentSessionDisposeOptions;
@@ -604,7 +612,7 @@ index 2d8950f..e589db9 100644
  }
  
  /** Public surface of the process-global agent lifecycle, implemented locally on main and by a proxy in workers. */
-@@ -163,6 +188,13 @@ export interface AgentLifecycleApi {
+@@ -173,6 +197,13 @@ export interface AgentLifecycleApi {
  	park(id: string): Promise<void>;
  	/** Return the live session, reviving it if parked or killed. */
  	ensureLive(id: string): Promise<AgentSessionHandle>;
@@ -618,7 +626,7 @@ index 2d8950f..e589db9 100644
  	/** Dispose if live and drop timers; `tombstone` keeps a terminal `aborted` row. */
  	release(id: string, expected?: AgentRefExpectation, options?: AgentReleaseOptions): Promise<boolean>;
  	/** Tear down every adopted agent. */
-@@ -219,6 +251,7 @@ export class AgentLifecycleManager implements AgentLifecycleApi {
+@@ -229,6 +260,7 @@ export class AgentLifecycleManager implements AgentLifecycleApi {
  		this.#revivals.clear();
  		this.#reopens.clear();
  		this.#parks.clear();
@@ -626,7 +634,7 @@ index 2d8950f..e589db9 100644
  		this.#persistedReviverFactory = undefined;
  	}
  
-@@ -234,6 +267,13 @@ export class AgentLifecycleManager implements AgentLifecycleApi {
+@@ -244,6 +276,13 @@ export class AgentLifecycleManager implements AgentLifecycleApi {
  	readonly #revivals = new Map<string, RevivingAgent>();
  	/** In-flight reopens of killed refs, bound to the killed ref, so concurrent {@link ensureLive} calls coalesce. */
  	readonly #reopens = new Map<string, ReopeningAgent>();
@@ -640,19 +648,7 @@ index 2d8950f..e589db9 100644
  	/** Releases can overlap; keep the exact ref fenced until the last one finishes. */
  	readonly #releasing = new WeakMap<AgentRef, ReleaseFence>();
  	#unsubscribe: (() => void) | undefined;
-@@ -436,7 +476,10 @@ export class AgentLifecycleManager implements AgentLifecycleApi {
- 						this.#registry.setHistory(id, { directCost }, ref.sessionFile ?? undefined);
- 					}
- 				} catch (error) {
--					logger.debug("AgentLifecycleManager.park: cost snapshot failed", { id, error: String(error) });
-+					logger.debug("AgentLifecycleManager.park: cost snapshot failed", {
-+						id,
-+						error: String(error),
-+					});
- 				}
- 
- 				// Commit: detach + parked *before* dispose so callers never see a
-@@ -448,7 +491,10 @@ export class AgentLifecycleManager implements AgentLifecycleApi {
+@@ -461,7 +500,10 @@ export class AgentLifecycleManager implements AgentLifecycleApi {
  				try {
  					await session.dispose();
  				} catch (error) {
@@ -664,7 +660,7 @@ index 2d8950f..e589db9 100644
  				}
  			} finally {
  				// Only clear if we are still the in-flight entry (a later park would
-@@ -461,6 +507,61 @@ export class AgentLifecycleManager implements AgentLifecycleApi {
+@@ -474,6 +516,61 @@ export class AgentLifecycleManager implements AgentLifecycleApi {
  		return park.promise;
  	}
  
@@ -726,7 +722,7 @@ index 2d8950f..e589db9 100644
  	/**
  	 * Return the live session, reviving from the sessionFile if parked or
  	 * killed. Concurrent calls share one in-flight revive.
-@@ -476,6 +577,9 @@ export class AgentLifecycleManager implements AgentLifecycleApi {
+@@ -489,6 +586,9 @@ export class AgentLifecycleManager implements AgentLifecycleApi {
  	 * - its transcript cannot be revived (no reviver, no session contract, workspace gone).
  	 */
  	async ensureLive(id: string): Promise<AgentSessionHandle> {
@@ -736,7 +732,7 @@ index 2d8950f..e589db9 100644
  		let ref = this.#registry.get(id);
  		if (!ref) {
  			throw new Error(
-@@ -570,7 +674,7 @@ export class AgentLifecycleManager implements AgentLifecycleApi {
+@@ -584,7 +684,7 @@ export class AgentLifecycleManager implements AgentLifecycleApi {
  		}
  		if (!reviver) {
  			throw new Error(
@@ -744,8 +740,8 @@ index 2d8950f..e589db9 100644
 +				`Agent "${id}" was killed and its transcript cannot be resumed (no session contract or its workspace is gone). Read history://${id} for what it did.`,
  			);
  		}
- 		const reopened = this.#registry.reopen(id, killed);
-@@ -587,6 +691,9 @@ export class AgentLifecycleManager implements AgentLifecycleApi {
+ 		if (typeof reviver !== "function") {
+@@ -607,6 +707,9 @@ export class AgentLifecycleManager implements AgentLifecycleApi {
  	 * when the agent is not revivable or no reviver can be produced.
  	 */
  	async #resolveAndRevive(id: string, ref: AgentRef): Promise<AgentSessionHandle> {
@@ -755,23 +751,7 @@ index 2d8950f..e589db9 100644
  		let adoption = this.#adopted.get(id);
  		// A reviver-less adoption of this ref (its warm reviver's thread died) keeps
  		// its release hook through cold revival and restores it if that fails.
-@@ -594,7 +701,7 @@ export class AgentLifecycleManager implements AgentLifecycleApi {
- 		let revive = prior?.revive;
- 		let coldAdopted = false;
- 		if (!revive && ref.status === "parked" && ref.sessionFile && this.#persistedReviverFactory) {
--			revive = await this.#persistedReviverFactory(ref);
-+			const built = await this.#persistedReviverFactory(ref);
- 			// Teardown can complete during the factory await. A late cold revive must
- 			// not cold-adopt (and later attach a live session + TTL) into a disposed
- 			// manager — reject deterministically before creating any session.
-@@ -608,12 +715,14 @@ export class AgentLifecycleManager implements AgentLifecycleApi {
- 			if (this.#registry.get(id) !== ref) {
- 				throw new Error(`Agent "${id}" changed while its persisted session was being prepared.`);
- 			}
--			if (revive) {
-+			if (built) {
-+				revive = built;
- 				adoption = {
+@@ -646,7 +749,8 @@ export class AgentLifecycleManager implements AgentLifecycleApi {
  					ref,
  					idleTtlMs: prior?.idleTtlMs ?? this.#persistedReviveTtlMs(),
  					revive,
@@ -781,7 +761,7 @@ index 2d8950f..e589db9 100644
  				};
  				this.#adopted.set(id, adoption);
  				coldAdopted = true;
-@@ -655,6 +764,10 @@ export class AgentLifecycleManager implements AgentLifecycleApi {
+@@ -688,6 +792,10 @@ export class AgentLifecycleManager implements AgentLifecycleApi {
  	 * `finalizeSubagentLifecycle`'s explicit-kill path. The kill stops the agent,
  	 * it does not destroy it: {@link ensureLive} (a message, Hub revive/focus)
  	 * reopens the transcript.
@@ -792,7 +772,7 @@ index 2d8950f..e589db9 100644
  	 */
  	async release(id: string, expected?: AgentRefExpectation, options?: AgentReleaseOptions): Promise<boolean> {
  		const adopted = this.#adopted.get(id);
-@@ -665,6 +778,10 @@ export class AgentLifecycleManager implements AgentLifecycleApi {
+@@ -698,6 +806,10 @@ export class AgentLifecycleManager implements AgentLifecycleApi {
  			adopted && (expected === undefined || adopted.ref === expected || adopted.ref.session === expected);
  		const ref = currentMatches ? current : adoptedMatches ? adopted.ref : undefined;
  		if (!ref) return false;
@@ -803,7 +783,7 @@ index 2d8950f..e589db9 100644
  
  		// Fence this generation before the first await: a waiter that joined the same
  		// park resumes before the ref is marked aborted or unregistered.
-@@ -735,7 +852,9 @@ export class AgentLifecycleManager implements AgentLifecycleApi {
+@@ -768,7 +880,9 @@ export class AgentLifecycleManager implements AgentLifecycleApi {
  				}
  			}
  			try {
@@ -814,7 +794,7 @@ index 2d8950f..e589db9 100644
  			} catch (error) {
  				logger.warn("AgentLifecycleManager.release: owned resource cleanup failed", {
  					id,
-@@ -759,7 +878,10 @@ export class AgentLifecycleManager implements AgentLifecycleApi {
+@@ -792,7 +906,10 @@ export class AgentLifecycleManager implements AgentLifecycleApi {
  		await Promise.all(
  			ids.map(async id => {
  				const running = this.#registry.get(id)?.status === "running";
@@ -826,11 +806,11 @@ index 2d8950f..e589db9 100644
  				try {
  					await untilAborted(AbortSignal.timeout(Math.max(0, deadlineAt - Date.now())), () => release);
  				} catch (error) {
-diff --git a/packages/coding-agent/src/registry/agent-registry.ts b/packages/coding-agent/src/registry/agent-registry.ts
-index 69f1fec..b8e2b3a 100644
---- a/packages/coding-agent/src/registry/agent-registry.ts
-+++ b/packages/coding-agent/src/registry/agent-registry.ts
-@@ -57,10 +57,22 @@ export interface AgentHistorySummary {
+diff --git b/packages/coding-agent/src/registry/agent-registry.ts c/packages/coding-agent/src/registry/agent-registry.ts
+index bb5fd27..206a951 100644
+--- b/packages/coding-agent/src/registry/agent-registry.ts
++++ c/packages/coding-agent/src/registry/agent-registry.ts
+@@ -60,10 +60,22 @@ export interface AgentHistorySummary {
  	outputPath?: string;
  	/** Captured isolated-worktree patch, when patch capture succeeded. */
  	patchPath?: string;
@@ -853,11 +833,11 @@ index 69f1fec..b8e2b3a 100644
  }
  
  export interface AgentRef {
-diff --git a/packages/coding-agent/src/session/session-entries.ts b/packages/coding-agent/src/session/session-entries.ts
-index 54a4aa2..69ec422 100644
---- a/packages/coding-agent/src/session/session-entries.ts
-+++ b/packages/coding-agent/src/session/session-entries.ts
-@@ -406,7 +406,11 @@ export interface SessionInitEntry extends SessionEntryBase {
+diff --git b/packages/coding-agent/src/session/session-entries.ts c/packages/coding-agent/src/session/session-entries.ts
+index 12b7127..95c4b70 100644
+--- b/packages/coding-agent/src/session/session-entries.ts
++++ c/packages/coding-agent/src/session/session-entries.ts
+@@ -412,7 +412,11 @@ export interface SessionInitEntry extends SessionEntryBase {
  	advisor?: string;
  	/** Effective thresholds for a child with an explicit compaction override. */
  	compactionThreshold?: { thresholdPercent: number; thresholdTokens: number };
@@ -870,11 +850,11 @@ index 54a4aa2..69ec422 100644
  	isolated?: boolean;
  	/** Work-pool yield items of the last model call; revival restores them so the yield tool matches. Absent when none. */
  	workPoolYieldItems?: WorkPoolYieldItem[];
-diff --git b/packages/coding-agent/src/task/deferred-integration.ts b/packages/coding-agent/src/task/deferred-integration.ts
+diff --git c/packages/coding-agent/src/task/deferred-integration.ts c/packages/coding-agent/src/task/deferred-integration.ts
 new file mode 100644
 index 0000000..57c6987
 --- /dev/null
-+++ b/packages/coding-agent/src/task/deferred-integration.ts
++++ c/packages/coding-agent/src/task/deferred-integration.ts
 @@ -0,0 +1,706 @@
 +/**
 + * Explicit handoff for deferred isolated runs.
@@ -1582,11 +1562,11 @@ index 0000000..57c6987
 +		.replace(/\s+/g, " ")
 +		.trim();
 +}
-diff --git a/packages/coding-agent/src/task/executor.ts b/packages/coding-agent/src/task/executor.ts
-index 8554f4c..632fbde 100644
---- a/packages/coding-agent/src/task/executor.ts
-+++ b/packages/coding-agent/src/task/executor.ts
-@@ -35,6 +35,8 @@ import { formatModelSelectorValue } from "../config/model-selector";
+diff --git b/packages/coding-agent/src/task/executor.ts c/packages/coding-agent/src/task/executor.ts
+index 1fd5b5c..8d4270d 100644
+--- b/packages/coding-agent/src/task/executor.ts
++++ c/packages/coding-agent/src/task/executor.ts
+@@ -36,6 +36,8 @@ import { formatModelSelectorValue } from "../config/model-selector";
  import { previewLine, shortenToolArgumentPaths, TRUNCATE_LENGTHS } from "../utils/render-utils";
  import { replaceTabs } from "../utils/text-width";
  import { diffStats, type EditMode, getEditInputPaths } from "../tools/details/edit";
@@ -1595,7 +1575,7 @@ index 8554f4c..632fbde 100644
  import {
  	formatModelStringWithRouting,
  	resolveAgentAdvisorRolePattern,
-@@ -664,8 +666,14 @@ export interface ExecutorOptions {
+@@ -681,8 +683,14 @@ export interface ExecutorOptions {
  	keepAlive?: boolean;
  	/** Internal ownership handoff for cleanup that outlives the visible Task result. */
  	onCleanupDeferred?: (completion: Promise<void>) => void;
@@ -1612,7 +1592,7 @@ index 8554f4c..632fbde 100644
  	/**
  	 * Takes over releasing the run's IRC wake hold (see `AgentSession.holdIrcWakes`),
  	 * for a caller that must finish with the agent's workspace before a held
-@@ -3931,7 +3939,8 @@ export async function finalizeSubagentLifecycle(args: {
+@@ -3979,7 +3987,8 @@ export async function finalizeSubagentLifecycle(args: {
  	reviveSession: AgentReviver | null;
  	cleanupDeadlineAt?: number;
  	onCleanupDeferred?: (completion: Promise<void>) => void;
@@ -1622,7 +1602,7 @@ index 8554f4c..632fbde 100644
  }): Promise<void> {
  	const registry = AgentRegistry.global();
  	const ref = registry.get(args.id);
-@@ -3964,7 +3973,10 @@ export async function finalizeSubagentLifecycle(args: {
+@@ -4012,7 +4021,10 @@ export async function finalizeSubagentLifecycle(args: {
  	};
  	const releaseOwnedResources = async (): Promise<void> => {
  		try {
@@ -1634,7 +1614,7 @@ index 8554f4c..632fbde 100644
  		} catch (error) {
  			logger.warn("Subagent lifecycle resource cleanup failed", { id: args.id, error: String(error) });
  		}
-@@ -3984,7 +3996,10 @@ export async function finalizeSubagentLifecycle(args: {
+@@ -4032,7 +4044,10 @@ export async function finalizeSubagentLifecycle(args: {
  		if (ref && ownsRef) {
  			if (shutdownDispose) {
  				try {
@@ -1646,7 +1626,7 @@ index 8554f4c..632fbde 100644
  				} catch (error) {
  					logger.warn("runSubagent: failed to release session during manager shutdown", {
  						id: args.id,
-@@ -4572,6 +4587,28 @@ export async function replayRevivedAgentStart(session: AgentSession): Promise<vo
+@@ -4620,6 +4635,28 @@ export async function replayRevivedAgentStart(session: AgentSession): Promise<vo
  function createWarmSubagentReviver(capture: WarmReviveCapture): AgentReviver {
  	return async expectedAgentRef => {
  		const { id } = capture.spec.prompt;
@@ -1675,7 +1655,7 @@ index 8554f4c..632fbde 100644
  		const reopened = await SessionManager.open(capture.sessionFile, undefined, undefined, {
  			suppressBreadcrumb: true,
  			throwIfMissing: true,
-@@ -4617,6 +4654,9 @@ function createWarmSubagentReviver(capture: WarmReviveCapture): AgentReviver {
+@@ -4665,6 +4702,9 @@ function createWarmSubagentReviver(capture: WarmReviveCapture): AgentReviver {
  					expectedAgentRef,
  					mcpFollower,
  				);
@@ -1685,7 +1665,7 @@ index 8554f4c..632fbde 100644
  				({ session: revived } = await createAgentSession({
  					...options,
  					...(sessionLocalModel
-@@ -5348,6 +5388,7 @@ async function runSubprocessOnThisThread(options: ExecutorOptions): Promise<Sing
+@@ -5401,6 +5441,7 @@ async function runSubprocessOnThisThread(options: ExecutorOptions): Promise<Sing
  			}
  			sessionOpenedAt = performance.now();
  			await refreshSubagentIrcRoot(sessionSpec.prompt, sessionManager, sessionFile);
@@ -1693,7 +1673,7 @@ index 8554f4c..632fbde 100644
  
  			const hasExistingModelRole = sessionManager.getLastModelChangeRole() !== undefined;
  			// Subscribe before the builder mints proxies so a manager change during
-@@ -5534,9 +5575,8 @@ async function runSubprocessOnThisThread(options: ExecutorOptions): Promise<Sing
+@@ -5587,9 +5628,8 @@ async function runSubprocessOnThisThread(options: ExecutorOptions): Promise<Sing
  				outputSchema,
  				outputSchemaMode: options.outputSchemaMode,
  				restrictToolNames: restrictToolNames || undefined,
@@ -1705,10 +1685,10 @@ index 8554f4c..632fbde 100644
  				isolated: worktree !== undefined || undefined,
  			});
  
-diff --git a/packages/coding-agent/src/task/index.ts b/packages/coding-agent/src/task/index.ts
-index 65f34ce..750ef4e 100644
---- a/packages/coding-agent/src/task/index.ts
-+++ b/packages/coding-agent/src/task/index.ts
+diff --git b/packages/coding-agent/src/task/index.ts c/packages/coding-agent/src/task/index.ts
+index 5c32466..a452309 100644
+--- b/packages/coding-agent/src/task/index.ts
++++ c/packages/coding-agent/src/task/index.ts
 @@ -73,6 +73,7 @@ import {
  	cfgTaskDisabledAgents,
  	cfgTaskEnableEffort,
@@ -1725,7 +1705,7 @@ index 65f34ce..750ef4e 100644
  	disabledAgents: string[];
  	batchEnabled: boolean;
  	effortEnabled: boolean;
-@@ -188,6 +190,7 @@ function renderDescription(options: TaskDescriptionOptions): string {
+@@ -191,6 +193,7 @@ function renderDescription(options: TaskDescriptionOptions): string {
  		defaultAgent: spawnPolicy.defaultAgent,
  		isolationEnabled: options.isolationEnabled,
  		applyIsolatedChanges: options.applyIsolatedChanges,
@@ -1733,7 +1713,7 @@ index 65f34ce..750ef4e 100644
  		batchEnabled: options.batchEnabled,
  		effortEnabled: options.effortEnabled,
  		perCallModelEnabled: options.perCallModelEnabled,
-@@ -856,6 +859,7 @@ export class TaskTool implements AgentTool<TaskToolSchemaInstance, TaskToolDetai
+@@ -864,6 +867,7 @@ export class TaskTool implements AgentTool<TaskToolSchemaInstance, TaskToolDetai
  			sessionAgents,
  			isolationEnabled: !planMode && isolationEnabled,
  			applyIsolatedChanges: cfgTaskIsolationApply.get(this.session.settings),
@@ -1741,7 +1721,7 @@ index 65f34ce..750ef4e 100644
  			disabledAgents,
  			batchEnabled: this.#isBatchEnabled(),
  			effortEnabled: cfgTaskEnableEffort.get(this.session.settings),
-@@ -1500,11 +1504,10 @@ export class TaskTool implements AgentTool<TaskToolSchemaInstance, TaskToolDetai
+@@ -1510,11 +1514,10 @@ export class TaskTool implements AgentTool<TaskToolSchemaInstance, TaskToolDetai
  		// its widget has no tool tap to read.
  		let spawnRun: SpawnRun | undefined = run;
  		const buildFollowUpHint = async (aborted: boolean): Promise<string> => {
@@ -1757,7 +1737,7 @@ index 65f34ce..750ef4e 100644
  			const isolated = spawnParams.isolated === true;
  			// A failed or killed run may never have written the transcript a revival
  			// reads, so a resumable-looking ref alone does not make it messageable.
-@@ -1516,6 +1519,7 @@ export class TaskTool implements AgentTool<TaskToolSchemaInstance, TaskToolDetai
+@@ -1526,6 +1529,7 @@ export class TaskTool implements AgentTool<TaskToolSchemaInstance, TaskToolDetai
  				isolated,
  				ircEnabled,
  				resumable: !isolated && transcriptAvailable && (Boolean(ref?.session) || isResumable(ref)),
@@ -1765,10 +1745,10 @@ index 65f34ce..750ef4e 100644
  				transcriptAvailable,
  			})}`;
  		};
-diff --git a/packages/coding-agent/src/task/isolation-ownership.ts b/packages/coding-agent/src/task/isolation-ownership.ts
+diff --git b/packages/coding-agent/src/task/isolation-ownership.ts c/packages/coding-agent/src/task/isolation-ownership.ts
 index 0a42e87..aa8e1fd 100644
---- a/packages/coding-agent/src/task/isolation-ownership.ts
-+++ b/packages/coding-agent/src/task/isolation-ownership.ts
+--- b/packages/coding-agent/src/task/isolation-ownership.ts
++++ c/packages/coding-agent/src/task/isolation-ownership.ts
 @@ -6,8 +6,10 @@
   * it. `omp worktree clear` consults the marker so it can distinguish a live
   * subagent's sandbox from a crashed run's leftover instead of deleting both.
@@ -1931,10 +1911,10 @@ index 0a42e87..aa8e1fd 100644
 +		await writeIsolationOwner(baseDir, id);
 +	});
 +}
-diff --git a/packages/coding-agent/src/task/isolation-runner.ts b/packages/coding-agent/src/task/isolation-runner.ts
+diff --git b/packages/coding-agent/src/task/isolation-runner.ts c/packages/coding-agent/src/task/isolation-runner.ts
 index b33d604..b3d6f24 100644
---- a/packages/coding-agent/src/task/isolation-runner.ts
-+++ b/packages/coding-agent/src/task/isolation-runner.ts
+--- b/packages/coding-agent/src/task/isolation-runner.ts
++++ c/packages/coding-agent/src/task/isolation-runner.ts
 @@ -22,7 +22,7 @@ import * as fs from "node:fs/promises";
  import * as path from "node:path";
  import type * as natives from "@oh-my-pi/pi-natives";
@@ -2507,10 +2487,10 @@ index b33d604..b3d6f24 100644
  			});
  		}
  		return { summary, changesApplied, hadAnyChanges, mergedBranchForNestedPatches: false };
-diff --git a/packages/coding-agent/src/task/persisted-revive.ts b/packages/coding-agent/src/task/persisted-revive.ts
-index 56019bd..fcef596 100644
---- a/packages/coding-agent/src/task/persisted-revive.ts
-+++ b/packages/coding-agent/src/task/persisted-revive.ts
+diff --git b/packages/coding-agent/src/task/persisted-revive.ts c/packages/coding-agent/src/task/persisted-revive.ts
+index 80d2c19..fcef596 100644
+--- b/packages/coding-agent/src/task/persisted-revive.ts
++++ c/packages/coding-agent/src/task/persisted-revive.ts
 @@ -1,6 +1,6 @@
  import * as fs from "node:fs/promises";
  import * as path from "node:path";
@@ -2579,7 +2559,7 @@ index 56019bd..fcef596 100644
 -		// probe below, so gate on the stamped contract instead — otherwise a
 -		// restart + peer message revives the agent outside isolation, in the
 -		// parent cwd, contradicting the delivery notice.
--		if (peek.init.isolated) return undefined;
+-		if (peek.init.isolated) return { refused: "it ran isolated, and isolated runs are not resumable by design" };
 -		try {
 -			await fs.stat(peek.cwd);
 -		} catch {
@@ -2690,10 +2670,10 @@ index 56019bd..fcef596 100644
  		completionProbe: isCompletionProbeEnabled(spec.settings, taskDepth - 1),
  		...softRequestBudgetFor(persistedAgentName(ref.displayName, init), spec.settings),
  		eventBus: spec.eventBus,
-diff --git a/packages/coding-agent/src/task/result-summary.ts b/packages/coding-agent/src/task/result-summary.ts
-index 8d0bd1f..2b64141 100644
---- a/packages/coding-agent/src/task/result-summary.ts
-+++ b/packages/coding-agent/src/task/result-summary.ts
+diff --git b/packages/coding-agent/src/task/result-summary.ts c/packages/coding-agent/src/task/result-summary.ts
+index 3a7ced8..bf05434 100644
+--- b/packages/coding-agent/src/task/result-summary.ts
++++ c/packages/coding-agent/src/task/result-summary.ts
 @@ -68,9 +68,10 @@ export function formatTaskResultSummary(
  	const error = result.exitCode !== 0 && !result.aborted && result.output.trim().length > 0 ? result.error : undefined;
  	const outputCharCount = result.outputMeta?.charCount ?? output.length;
@@ -2708,10 +2688,10 @@ index 8d0bd1f..2b64141 100644
  	const render = (truncated: boolean): string =>
  		prompt.render(taskSummaryTemplate, {
  			agentName: result.agent,
-diff --git a/packages/coding-agent/src/task/settings.ts b/packages/coding-agent/src/task/settings.ts
-index e539dbe..34588f4 100644
---- a/packages/coding-agent/src/task/settings.ts
-+++ b/packages/coding-agent/src/task/settings.ts
+diff --git b/packages/coding-agent/src/task/settings.ts c/packages/coding-agent/src/task/settings.ts
+index 71d733a..6d1d8dd 100644
+--- b/packages/coding-agent/src/task/settings.ts
++++ c/packages/coding-agent/src/task/settings.ts
 @@ -170,6 +170,21 @@ export const cfgTaskIsolationApply = register({
  	},
  });
@@ -2734,10 +2714,10 @@ index e539dbe..34588f4 100644
  export const cfgOvnfsPath = register({
  	id: "ovnfs.path",
  	type: "string",
-diff --git a/packages/coding-agent/src/task/structured-subagent.ts b/packages/coding-agent/src/task/structured-subagent.ts
-index bae850f..f3762d9 100644
---- a/packages/coding-agent/src/task/structured-subagent.ts
-+++ b/packages/coding-agent/src/task/structured-subagent.ts
+diff --git b/packages/coding-agent/src/task/structured-subagent.ts c/packages/coding-agent/src/task/structured-subagent.ts
+index b259d1d..5789dbc 100644
+--- b/packages/coding-agent/src/task/structured-subagent.ts
++++ c/packages/coding-agent/src/task/structured-subagent.ts
 @@ -81,6 +81,8 @@ import {
  	cfgTaskAgentServiceTierOverrides,
  	cfgTaskDisabledAgents,
@@ -2767,7 +2747,7 @@ index bae850f..f3762d9 100644
  	enableLsp: boolean;
  	enableIrc: boolean;
  	/** Caller `effort` hint to apply; dropped when the agent's level comes from the user's `^model:level` tag. */
-@@ -609,6 +617,24 @@ export async function resolveEffectiveSubagentPolicy(
+@@ -604,6 +612,24 @@ export async function resolveEffectiveSubagentPolicy(
  			"Subagent isolated execution requires task.isolation.enabled; it is currently false.",
  		);
  	}
@@ -2792,7 +2772,7 @@ index bae850f..f3762d9 100644
  	return {
  		discovery,
  		agentName,
-@@ -627,10 +653,12 @@ export async function resolveEffectiveSubagentPolicy(
+@@ -622,10 +648,12 @@ export async function resolveEffectiveSubagentPolicy(
  		isIsolated,
  		repoRoot: isIsolated ? request.isolation?.repoRoot : undefined,
  		mergeMode: request.isolation?.merge ?? cfgTaskIsolationMerge.get(request.session.settings),
@@ -2809,7 +2789,7 @@ index bae850f..f3762d9 100644
  		enableIrc:
  			!planMode &&
  			(request.enableIrc ??
-@@ -938,6 +966,23 @@ function describeCapturedChanges(result: SingleResult): string {
+@@ -940,6 +968,23 @@ function describeCapturedChanges(result: SingleResult): string {
  	});
  }
  
@@ -2833,7 +2813,7 @@ index bae850f..f3762d9 100644
  function attachStructuredOutputMetadata(result: SingleResult, schema: StructuredSubagentSchemaResolution): void {
  	if (schema.source === "none") {
  		delete result.structuredOutput;
-@@ -1053,6 +1098,9 @@ export async function runStructuredSubagent(request: StructuredSubagentRequest):
+@@ -1055,6 +1100,9 @@ export async function runStructuredSubagent(request: StructuredSubagentRequest):
  					openWorkspace: openIsolatedWorkspace(request.session),
  					agentId: id,
  					mergeMode: policy.mergeMode,
@@ -2843,7 +2823,7 @@ index bae850f..f3762d9 100644
  					artifactsDir: lease.artifactsDir,
  					description: trimToUndefined(request.identity?.label),
  					buildCommitMessage: makeIsolationCommitMessage(request.session),
-@@ -1075,6 +1123,7 @@ export async function runStructuredSubagent(request: StructuredSubagentRequest):
+@@ -1077,6 +1125,7 @@ export async function runStructuredSubagent(request: StructuredSubagentRequest):
  			policy.isIsolated &&
  			isolationContext &&
  			policy.applyChanges &&
@@ -2851,7 +2831,7 @@ index bae850f..f3762d9 100644
  			result.exitCode === 0 &&
  			!result.error &&
  			!result.aborted
-@@ -1114,6 +1163,16 @@ export async function runStructuredSubagent(request: StructuredSubagentRequest):
+@@ -1116,6 +1165,16 @@ export async function runStructuredSubagent(request: StructuredSubagentRequest):
  			});
  		} else if (policy.isIsolated && isolationContext && !policy.applyChanges) {
  			mergeSummary = describeCapturedChanges(result);
@@ -2868,7 +2848,7 @@ index bae850f..f3762d9 100644
  		}
  
  		completedSuccessfully = result.exitCode === 0 && !result.error && !result.aborted;
-@@ -1140,7 +1199,8 @@ export async function runStructuredSubagent(request: StructuredSubagentRequest):
+@@ -1142,7 +1201,8 @@ export async function runStructuredSubagent(request: StructuredSubagentRequest):
  			request.detached === true ||
  			retainSalvagedArtifact ||
  			(request.retainArtifacts && (completedSuccessfully || hasValidStructuredOutput)) ||
@@ -2878,10 +2858,10 @@ index bae850f..f3762d9 100644
  		const shouldCleanup = lease.temporary && !shouldRetainArtifacts;
  		const cleanupArtifacts = async (): Promise<void> => {
  			await fs.rm(lease.artifactsDir, { recursive: true, force: true });
-diff --git a/packages/coding-agent/src/task/worktree.ts b/packages/coding-agent/src/task/worktree.ts
+diff --git b/packages/coding-agent/src/task/worktree.ts c/packages/coding-agent/src/task/worktree.ts
 index 4a64915..cd32f19 100644
---- a/packages/coding-agent/src/task/worktree.ts
-+++ b/packages/coding-agent/src/task/worktree.ts
+--- b/packages/coding-agent/src/task/worktree.ts
++++ c/packages/coding-agent/src/task/worktree.ts
 @@ -1,17 +1,34 @@
  import { type NestedRepoPatch } from "./task-details";
  import type { Dirent } from "node:fs";
@@ -3727,10 +3707,10 @@ index 4a64915..cd32f19 100644
  // ═══════════════════════════════════════════════════════════════════════════
  // Branch-mode isolation
  // ═══════════════════════════════════════════════════════════════════════════
-diff --git a/packages/coding-agent/src/thread/services/agents-remote.ts b/packages/coding-agent/src/thread/services/agents-remote.ts
+diff --git b/packages/coding-agent/src/thread/services/agents-remote.ts c/packages/coding-agent/src/thread/services/agents-remote.ts
 index 8bfb94d..b37299a 100644
---- a/packages/coding-agent/src/thread/services/agents-remote.ts
-+++ b/packages/coding-agent/src/thread/services/agents-remote.ts
+--- b/packages/coding-agent/src/thread/services/agents-remote.ts
++++ c/packages/coding-agent/src/thread/services/agents-remote.ts
 @@ -225,6 +225,10 @@ export class RemoteAgentLifecycle implements AgentLifecycleApi {
  		return this.#remote.call("park", id);
  	}
@@ -3742,10 +3722,10 @@ index 8bfb94d..b37299a 100644
  	ensureLive(id: string): Promise<AgentSessionHandle> {
  		return this.#remote.call("ensureLive", id);
  	}
-diff --git a/packages/coding-agent/src/worktree/backend.ts b/packages/coding-agent/src/worktree/backend.ts
+diff --git b/packages/coding-agent/src/worktree/backend.ts c/packages/coding-agent/src/worktree/backend.ts
 index 0b1b185..7a6dcad 100644
---- a/packages/coding-agent/src/worktree/backend.ts
-+++ b/packages/coding-agent/src/worktree/backend.ts
+--- b/packages/coding-agent/src/worktree/backend.ts
++++ c/packages/coding-agent/src/worktree/backend.ts
 @@ -46,6 +46,10 @@ export interface ManagedWorktree {
  	parentRepo?: string;
  	branch?: string;
@@ -3757,10 +3737,10 @@ index 0b1b185..7a6dcad 100644
  	/** Teardown uses the owning backend, never the current creation preference. */
  	remove(): Promise<void>;
  }
-diff --git a/packages/coding-agent/src/worktree/git-managed.ts b/packages/coding-agent/src/worktree/git-managed.ts
+diff --git b/packages/coding-agent/src/worktree/git-managed.ts c/packages/coding-agent/src/worktree/git-managed.ts
 index 1c659cc..fc529b5 100644
---- a/packages/coding-agent/src/worktree/git-managed.ts
-+++ b/packages/coding-agent/src/worktree/git-managed.ts
+--- b/packages/coding-agent/src/worktree/git-managed.ts
++++ c/packages/coding-agent/src/worktree/git-managed.ts
 @@ -4,7 +4,14 @@ import * as path from "node:path";
  import * as natives from "@oh-my-pi/pi-natives";
  import * as vcs from "@oh-my-pi/pi-natives/vcs";
@@ -3870,11 +3850,11 @@ index 1c659cc..fc529b5 100644
  	};
  }
  
-diff --git b/packages/coding-agent/test/cli/worktree-release-isolation.test.ts b/packages/coding-agent/test/cli/worktree-release-isolation.test.ts
+diff --git c/packages/coding-agent/test/cli/worktree-release-isolation.test.ts c/packages/coding-agent/test/cli/worktree-release-isolation.test.ts
 new file mode 100644
 index 0000000..466b7a2
 --- /dev/null
-+++ b/packages/coding-agent/test/cli/worktree-release-isolation.test.ts
++++ c/packages/coding-agent/test/cli/worktree-release-isolation.test.ts
 @@ -0,0 +1,348 @@
 +import { afterEach, beforeEach, describe, expect, it, vi } from "bun:test";
 +import { $ } from "bun";
@@ -4224,11 +4204,11 @@ index 0000000..466b7a2
 +		expect(result.stderr.toString()).toContain("Cannot release");
 +	});
 +});
-diff --git b/packages/coding-agent/test/fixtures/isolation-lease-child.ts b/packages/coding-agent/test/fixtures/isolation-lease-child.ts
+diff --git c/packages/coding-agent/test/fixtures/isolation-lease-child.ts c/packages/coding-agent/test/fixtures/isolation-lease-child.ts
 new file mode 100644
 index 0000000..2da7523
 --- /dev/null
-+++ b/packages/coding-agent/test/fixtures/isolation-lease-child.ts
++++ c/packages/coding-agent/test/fixtures/isolation-lease-child.ts
 @@ -0,0 +1,33 @@
 +import { claimIsolationOwner, withIsolationLease } from "../../src/task/isolation-ownership";
 +
@@ -4263,11 +4243,11 @@ index 0000000..2da7523
 +} else {
 +	throw new Error(`Unknown mode ${mode}`);
 +}
-diff --git b/packages/coding-agent/test/task/deferred-integration.test.ts b/packages/coding-agent/test/task/deferred-integration.test.ts
+diff --git c/packages/coding-agent/test/task/deferred-integration.test.ts c/packages/coding-agent/test/task/deferred-integration.test.ts
 new file mode 100644
 index 0000000..beb559c
 --- /dev/null
-+++ b/packages/coding-agent/test/task/deferred-integration.test.ts
++++ c/packages/coding-agent/test/task/deferred-integration.test.ts
 @@ -0,0 +1,556 @@
 +import { afterEach, describe, expect, it, vi } from "bun:test";
 +import * as fs from "node:fs/promises";
@@ -4825,10 +4805,10 @@ index 0000000..beb559c
 +		release();
 +	});
 +});
-diff --git a/packages/coding-agent/test/task/isolation-release.test.ts b/packages/coding-agent/test/task/isolation-release.test.ts
+diff --git b/packages/coding-agent/test/task/isolation-release.test.ts c/packages/coding-agent/test/task/isolation-release.test.ts
 index 432557c..f8792dd 100644
---- a/packages/coding-agent/test/task/isolation-release.test.ts
-+++ b/packages/coding-agent/test/task/isolation-release.test.ts
+--- b/packages/coding-agent/test/task/isolation-release.test.ts
++++ c/packages/coding-agent/test/task/isolation-release.test.ts
 @@ -10,15 +10,19 @@ import * as executorModule from "@oh-my-pi/pi-coding-agent/task/executor";
  import { nativeWorkspace, runIsolatedSubprocess } from "@oh-my-pi/pi-coding-agent/task/isolation-runner";
  import * as worktreeModule from "@oh-my-pi/pi-coding-agent/task/worktree";
@@ -4932,11 +4912,11 @@ index 432557c..f8792dd 100644
  		openWorkspace: nativeWorkspace(undefined),
  		agentId: id,
  		mergeMode: "branch",
-diff --git b/packages/coding-agent/test/task/isolation-retained.test.ts b/packages/coding-agent/test/task/isolation-retained.test.ts
+diff --git c/packages/coding-agent/test/task/isolation-retained.test.ts c/packages/coding-agent/test/task/isolation-retained.test.ts
 new file mode 100644
 index 0000000..f919153
 --- /dev/null
-+++ b/packages/coding-agent/test/task/isolation-retained.test.ts
++++ c/packages/coding-agent/test/task/isolation-retained.test.ts
 @@ -0,0 +1,1060 @@
 +import { afterEach, describe, expect, it, vi } from "bun:test";
 +import { type } from "@oh-my-pi/omptype";
@@ -5998,10 +5978,10 @@ index 0000000..f919153
 +		expect(await fs.stat(retained).catch(() => null)).toBeNull();
 +	});
 +});
-diff --git a/packages/coding-agent/test/task/persisted-revive.test.ts b/packages/coding-agent/test/task/persisted-revive.test.ts
-index 551298f..fdffc57 100644
---- a/packages/coding-agent/test/task/persisted-revive.test.ts
-+++ b/packages/coding-agent/test/task/persisted-revive.test.ts
+diff --git b/packages/coding-agent/test/task/persisted-revive.test.ts c/packages/coding-agent/test/task/persisted-revive.test.ts
+index 574e2c5..48d47f3 100644
+--- b/packages/coding-agent/test/task/persisted-revive.test.ts
++++ c/packages/coding-agent/test/task/persisted-revive.test.ts
 @@ -16,6 +16,7 @@ import { Settings } from "@oh-my-pi/pi-coding-agent/config/settings";
  import { cfgCompaction } from "@oh-my-pi/pi-coding-agent/session/context-settings";
  import type { PreparedExtension } from "@oh-my-pi/pi-coding-agent/extensibility/extensions/types";
@@ -6065,7 +6045,7 @@ index 551298f..fdffc57 100644
  
  		const ref = createRef(sessionFile);
 -		const reviver = await createFactory(cwd)(ref);
--		expect(reviver).toBeUndefined();
+-		expect(reviver).toEqual({ refused: expect.stringContaining("ran isolated") });
 +		await expect(createFactory(cwd)(ref)).rejects.toThrow(/isolation state missing/);
 +	});
 +
@@ -6348,10 +6328,10 @@ index 551298f..fdffc57 100644
 +		expect(cleanup).toHaveBeenCalledWith(expect.objectContaining({ mergedDir: path.join(moved, "m") }));
 +	});
 +});
-diff --git a/packages/coding-agent/test/task/result-summary.test.ts b/packages/coding-agent/test/task/result-summary.test.ts
+diff --git b/packages/coding-agent/test/task/result-summary.test.ts c/packages/coding-agent/test/task/result-summary.test.ts
 index 6006c22..265488e 100644
---- a/packages/coding-agent/test/task/result-summary.test.ts
-+++ b/packages/coding-agent/test/task/result-summary.test.ts
+--- b/packages/coding-agent/test/task/result-summary.test.ts
++++ c/packages/coding-agent/test/task/result-summary.test.ts
 @@ -1,5 +1,6 @@
  import { describe, expect, it } from "bun:test";
  import { ASYNC_INLINE_RESULT_MAX_CHARS } from "@oh-my-pi/pi-coding-agent/session/async-job-delivery";
@@ -6390,10 +6370,10 @@ index 6006c22..265488e 100644
  	it("keeps a markdown preview on a line boundary when one is in range", () => {
  		const lines = Array.from({ length: 700 }, (_, i) => `- item ${i} ${"x".repeat(20)}`);
  		const summary = formatTaskResultSummary(settledResult(lines.join("\n")), {
-diff --git a/packages/coding-agent/test/task/task-schema.test.ts b/packages/coding-agent/test/task/task-schema.test.ts
+diff --git b/packages/coding-agent/test/task/task-schema.test.ts c/packages/coding-agent/test/task/task-schema.test.ts
 index ce9e286..8db2cf3 100644
---- a/packages/coding-agent/test/task/task-schema.test.ts
-+++ b/packages/coding-agent/test/task/task-schema.test.ts
+--- b/packages/coding-agent/test/task/task-schema.test.ts
++++ c/packages/coding-agent/test/task/task-schema.test.ts
 @@ -58,6 +58,65 @@ describe("task schema (single-spawn)", () => {
  		}
  	});
@@ -6460,10 +6440,10 @@ index ce9e286..8db2cf3 100644
  	it("removes eval tool names from the wire shape when eval.tools.enabled is off", () => {
  		const schema = getTaskSchema({
  			isolationEnabled: false,
-diff --git a/packages/coding-agent/test/task/task-spawn.test.ts b/packages/coding-agent/test/task/task-spawn.test.ts
+diff --git b/packages/coding-agent/test/task/task-spawn.test.ts c/packages/coding-agent/test/task/task-spawn.test.ts
 index c22cc85..4289bdb 100644
---- a/packages/coding-agent/test/task/task-spawn.test.ts
-+++ b/packages/coding-agent/test/task/task-spawn.test.ts
+--- b/packages/coding-agent/test/task/task-spawn.test.ts
++++ c/packages/coding-agent/test/task/task-spawn.test.ts
 @@ -337,10 +337,10 @@ describe("task spawn routing", () => {
  			await job!.promise;
  
@@ -6477,10 +6457,10 @@ index c22cc85..4289bdb 100644
  			expect(delivered).not.toContain("removed");
  			if (expectRetained) {
  				expect(job!.status).toBe("failed");
-diff --git a/packages/coding-agent/test/task/workpool.test.ts b/packages/coding-agent/test/task/workpool.test.ts
+diff --git b/packages/coding-agent/test/task/workpool.test.ts c/packages/coding-agent/test/task/workpool.test.ts
 index 83287d1..985f953 100644
---- a/packages/coding-agent/test/task/workpool.test.ts
-+++ b/packages/coding-agent/test/task/workpool.test.ts
+--- b/packages/coding-agent/test/task/workpool.test.ts
++++ c/packages/coding-agent/test/task/workpool.test.ts
 @@ -34,6 +34,7 @@ const POLICY = {
  	applyChanges: true,
  	enableLsp: false,

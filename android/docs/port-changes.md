@@ -52,8 +52,8 @@ because its hunks are written against the port result. The sync workflow
 applies the queue in CI. Release workflows apply it again, idempotently, after
 they check out the immutable release tag.
 
-Current port target: upstream oh-my-pi **19.2.1**, commit
-`b55cd1bb664d8ab46ddc77f2a34eb47555dbf1ac`. 19.1.0 renamed the crate
+Current port target: upstream oh-my-pi **19.3.0**, commit
+`828ffec8b1250c7da95df78d6ce27857ae9a8df7`. 19.1.0 renamed the crate
 directories (`pi-natives`/`pi-shell`/`pi-builtins`/`pi-vfs` to
 `natives`/`shell`/`builtins`/`vfs`, packages `omp-*`) and moved the published
 installer to `scripts/install.sh`; the queue and the helper scripts resolve the
@@ -67,12 +67,12 @@ auditable on every refresh:
 
 | layer | files | added | removed | new files |
 |---|---|---|---|---|
-| `01-bionic-rust.patch` | 27 | 526 | 183 | 0 |
+| `01-bionic-rust.patch` | 27 | 526 | 182 | 0 |
 | `02-native-ipc.patch` | 7 | 549 | 38 | 0 |
-| `03-termux-api.patch` | 23 | 1735 | 159 | 5 |
+| `03-termux-api.patch` | 23 | 1687 | 113 | 5 |
 | `04-repo-root.patch` | 7 | 99 | 13 | 1 |
 | `05-android-motion.patch` | 1 | 5 | 1 | 0 |
-| `90-isolation-retained.patch` | 37 | 5033 | 175 | 7 |
+| `90-isolation-retained.patch` | 37 | 5028 | 175 | 7 |
 
 `04` is repoRoot only, and `90` is the diff from the standard result to the
 full tree, so the standard profile stays self-contained: no file in `04` may
@@ -263,14 +263,14 @@ defaults are untouched.
 
 ## Fork feature: task isolation workspace lifecycle (patch `90`)
 
-Upstream 19.2.1 owns the parts of this feature that used to be fork-only:
+Upstream 19.3.0 owns the parts of this feature that used to be fork-only:
 managed worktrees, retained-run teardown (`stopRetainedMount`), the release
-fence, and persisted agent scanning. The 19.2.1 rebase therefore drops those
-hunks and keeps only what upstream does not do: the retained-workspace
-lifecycle itself, slot leases, deferred integration, and the `worktree://`
-protocol. Two fork deltas were re-homed rather than re-added: the terminal
-sink now lives in `tui/src/driver/session.ts` and reports emission, and the
-task-tool schema lives in `coding-agent/src/task`.
+fence, persisted agent scanning, and the isolation owner marker. The 19.3.0
+rebase therefore drops those hunks and keeps only what upstream does not do:
+the retained-workspace lifecycle itself, slot leases, deferred integration,
+and the `worktree://` protocol. Two fork deltas were re-homed rather than
+re-added: the terminal sink now lives in `tui/src/driver/session.ts` and
+reports emission, and the task-tool schema lives in `coding-agent/src/task`.
 
 Known gap from that rebase: a retained workspace's `isolationDir` is no longer
 persisted into cold Agent Hub rows (upstream moved the scan to

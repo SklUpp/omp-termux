@@ -584,7 +584,7 @@ index 332b982..3703f89 100644
 +	}
 +}
 diff --git a/packages/natives/native/index.js b/packages/natives/native/index.js
-index 1e7a626..7169799 100644
+index e1421ce..8fc6e5f 100644
 --- a/packages/natives/native/index.js
 +++ b/packages/natives/native/index.js
 @@ -23,8 +23,12 @@ import { adaptDesktopSession } from "./desktop-adapter.js";
@@ -613,7 +613,7 @@ index 1e7a626..7169799 100644
  export const MacAppearanceObserver = nativeBindings.MacAppearanceObserver ?? missingNativeClass("MacAppearanceObserver");
  export const MacOSFrontApp = nativeBindings.MacOSFrontApp ?? missingNativeClass("MacOSFrontApp");
  export const NativeOAuthCallback = nativeBindings.NativeOAuthCallback ?? missingNativeClass("NativeOAuthCallback");
-@@ -67,7 +73,9 @@ export const astGrep = nativeBindings.astGrep ?? missingNativeExport("astGrep");
+@@ -69,7 +75,9 @@ export const astGrep = nativeBindings.astGrep ?? missingNativeExport("astGrep");
  export const astMatch = nativeBindings.astMatch ?? missingNativeExport("astMatch");
  export const blockRangeAt = nativeBindings.blockRangeAt ?? missingNativeExport("blockRangeAt");
  export const closeDesktopEventTaps = nativeBindings.closeDesktopEventTaps ?? missingNativeExport("closeDesktopEventTaps");
@@ -624,7 +624,7 @@ index 1e7a626..7169799 100644
  export const cosineSimilarityPairs = nativeBindings.cosineSimilarityPairs ?? missingNativeExport("cosineSimilarityPairs");
  export const countTokens = nativeBindings.countTokens ?? missingNativeExport("countTokens");
  export const decodeSixelToPng = nativeBindings.decodeSixelToPng ?? missingNativeExport("decodeSixelToPng");
-@@ -144,7 +152,9 @@ export const pdfToMarkdown = nativeBindings.pdfToMarkdown ?? missingNativeExport
+@@ -145,7 +153,9 @@ export const pdfToMarkdown = nativeBindings.pdfToMarkdown ?? missingNativeExport
  export const processInfo = nativeBindings.processInfo ?? missingNativeExport("processInfo");
  export const processOutputFiles = nativeBindings.processOutputFiles ?? missingNativeExport("processOutputFiles");
  export const rasterizeSvg = nativeBindings.rasterizeSvg ?? missingNativeExport("rasterizeSvg");
@@ -634,7 +634,7 @@ index 1e7a626..7169799 100644
 +	: (nativeBindings.readImageFromClipboard ?? missingNativeExport("readImageFromClipboard"));
  export const readTextFromClipboard = nativeBindings.readTextFromClipboard ?? missingNativeExport("readTextFromClipboard");
  export const reapChild = nativeBindings.reapChild ?? missingNativeExport("reapChild");
- export const renderMermaidAscii = nativeBindings.renderMermaidAscii ?? missingNativeExport("renderMermaidAscii");
+ export const renderHtml = nativeBindings.renderHtml ?? missingNativeExport("renderHtml");
 diff --git a/packages/natives/native/loader-state.js b/packages/natives/native/loader-state.js
 index c24cff6..f06b595 100644
 --- a/packages/natives/native/loader-state.js
