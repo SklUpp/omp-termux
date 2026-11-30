@@ -69,7 +69,7 @@ auditable on every refresh:
 |---|---|---|---|---|
 | `01-bionic-rust.patch` | 27 | 526 | 182 | 0 |
 | `02-native-ipc.patch` | 7 | 549 | 38 | 0 |
-| `03-termux-api.patch` | 23 | 1687 | 113 | 5 |
+| `03-termux-api.patch` | 23 | 1728 | 153 | 5 |
 | `04-repo-root.patch` | 7 | 99 | 13 | 1 |
 | `05-android-motion.patch` | 1 | 5 | 1 | 0 |
 | `90-isolation-retained.patch` | 37 | 5028 | 175 | 7 |
