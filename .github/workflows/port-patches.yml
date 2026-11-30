@@ -23,7 +23,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        variant: [standard, extended]
+        variant: [extended]
     env:
       OMP_PATCH_PROFILE: ${{ matrix.variant }}
     steps:
@@ -122,18 +122,13 @@ jobs:
           set -euo pipefail
           variant="${{ matrix.variant }}"
           version=$(python3 -c "import json; print(json.load(open('packages/coding-agent/package.json'))['version'])")
-          base_tag="v${version}-termux"
-          if [[ "$variant" == "extended" ]]; then
-            base_tag="${base_tag}-ex"
-          fi
+          base_tag="v${version}-termux-ex"
           git config user.name github-actions[bot]
           git config user.email 41898282+github-actions[bot]@users.noreply.github.com
           git add -A
           git commit -m "chore: generate Android ${variant} tree ${version}" || true
           current_commit=$(git rev-parse HEAD)
-          if [[ "$variant" == "standard" ]]; then
-            git push origin HEAD:refs/heads/mod
-          fi
+          git push origin HEAD:refs/heads/mod
 
           tag="$base_tag"
           if git ls-remote --exit-code origin "refs/tags/$base_tag" >/dev/null; then
