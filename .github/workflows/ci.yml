@@ -17,12 +17,12 @@ on:
         default: extended
 
 # A newer run on the same branch supersedes a stale one, so a rerun starts at
-# once instead of queueing behind a run that already failed. Tag pushes (release
-# preflights) and reusable calls are never cancelled: a reusable workflow sees
-# the caller's event name, so `workflow_call` alone cannot identify them.
+# once instead of queueing behind a run that already failed. Tag and manual runs
+# (release preflights) are never cancelled: a reusable workflow sees the caller's
+# event name, so `workflow_call` alone cannot identify them.
 concurrency:
   group: ci-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || github.ref_name }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' || (github.event_name == 'push' && startsWith(github.ref, 'refs/heads/')) || github.event_name == 'workflow_dispatch' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || (github.event_name == 'push' && startsWith(github.ref, 'refs/heads/')) }}
 
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true

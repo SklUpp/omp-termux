@@ -135,6 +135,7 @@ tool_ok() { # $1 events, $2 tool name, $3 substring required in the start args
 		| any($ev[] | select(.type=="tool_execution_end" and .toolName==$name);
 			(($starts[.toolCallId].args | tojson) | contains($needle))
 			and ((.result.details.trace.status // 0) == 0)
+			and (.result.isError != true)
 		)' "$1" >/dev/null 2>&1
 }
 
