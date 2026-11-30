@@ -53,6 +53,10 @@ jobs:
             echo "error: tracked tip is not reachable locally: $tracked_tip" >&2
             exit 1
           }
+          if ! git merge-base --is-ancestor "$tracked_tip" refs/remotes/upstream/main; then
+            echo "error: tracked tip is not an ancestor of upstream/main: $tracked_tip" >&2
+            exit 1
+          fi
 
           metadata_dir="$RUNNER_TEMP/android-metadata"
           mkdir -p "$metadata_dir"
@@ -114,7 +118,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          bun install --frozen-lockfile || bun install
+          bun install --frozen-lockfile --ignore-scripts || bun install --ignore-scripts
           rm -rf .bun-cache node_modules
       - name: Commit and publish generated tree
         shell: bash

@@ -3,7 +3,7 @@
 Android/arm64 port of [oh-my-pi](https://github.com/can1357/oh-my-pi) for [Termux](https://github.com/termux/termux-app).
 
 The port runs OMP with Android Bun and an arm64 native addon. It does not require root or a Linux compatibility layer.
-The standard release supports core OMP tools. The extended release adds retained isolated workspaces and deferred integration.
+New releases are extended only and add retained isolated workspaces and deferred integration. Older standard tags remain installable with `--standard`.
 Chromium is optional. Audio, desktop automation, and full display capture are not supported.
 
 ## Requirements
@@ -20,7 +20,7 @@ omp --version
 ```
 
 In a terminal, the installer asks separately about each choice that is not already set.
-Without a terminal or an explicit choice, it selects the standard release and skips Chromium.
+Without a terminal or an explicit choice, it selects the extended release and skips Chromium.
 Use `-ex` for extended and `--browser` for Chromium. See [setup.md](android/docs/setup.md) for all options and recovery.
 The Chromium choice installs `x11-repo` and updates Chromium and `libc++` through Termux packages.
 `libc++` is a shared library. Its update can affect other Termux programs.

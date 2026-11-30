@@ -120,7 +120,7 @@ run_install() { # asset_dir [VAR=value ...]
 	env -i PATH="$stub:$base_path" HOME="$CASE/home" PREFIX="$PREFIX_T" \
 		OMP_LIB_DIR="$LIB_T" TMPDIR="$CASE/tmp" BUN_LOG="$CASE/bun.log" \
 		CURL_LOG="$CASE/curl.log" PKG_LOG="$CASE/pkg.log" CURL_ASSET_DIR="$asset" \
-		CURL_API_JSON="${CURL_API_JSON:-}" CURL_API_JSON_PAGE2="${CURL_API_JSON_PAGE2:-}" \
+		CURL_API_JSON="${CURL_API_JSON:-$api_extended}" CURL_API_JSON_PAGE2="${CURL_API_JSON_PAGE2:-}" \
 		CURL_API_FAIL="${CURL_API_FAIL:-0}" PKG_FAIL="${PKG_FAIL:-}" \
 		"$@" sh "$src" ${INSTALL_ARGS:-} < "${RUN_STDIN:-/dev/null}" > "$CASE/run.log" 2>&1
 }
@@ -132,7 +132,7 @@ run_install_tty() { # answers asset [VAR=value ...]; answers fed through a real 
 	printf '%b' "$answers" | env -i PATH="$stub:$base_path" HOME="$CASE/home" PREFIX="$PREFIX_T" \
 		OMP_LIB_DIR="$LIB_T" TMPDIR="$CASE/tmp" BUN_LOG="$CASE/bun.log" \
 		CURL_LOG="$CASE/curl.log" PKG_LOG="$CASE/pkg.log" CURL_ASSET_DIR="$asset" \
-		CURL_API_JSON="${CURL_API_JSON:-}" CURL_API_JSON_PAGE2="${CURL_API_JSON_PAGE2:-}" \
+		CURL_API_JSON="${CURL_API_JSON:-$api_extended}" CURL_API_JSON_PAGE2="${CURL_API_JSON_PAGE2:-}" \
 		CURL_API_FAIL="${CURL_API_FAIL:-0}" PKG_FAIL="${PKG_FAIL:-}" \
 		"$@" script -qec "sh '$src' ${INSTALL_ARGS:-}" /dev/null > "$CASE/run.log" 2>&1
 }
@@ -174,12 +174,13 @@ api_page2=$root/api-page2.json
 printf '[{"tag_name":"v18.16.0-termux-r421bcd8505e7"}]\n' > "$api_page1"
 printf '[{"tag_name":"v18.16.0-termux-ex"}]\n' > "$api_page2"
 
-# 1. latest install: URL, checksum, no browser packages, launcher path/args/platform
+# 1. latest install defaults to extended: API resolution, URL, checksum, no browser
 new_case latest
-run_install "$assets/good-a" || { cat "$CASE/run.log"; die 'latest install failed'; }
+run_install "$assets/good-a" CURL_API_JSON="$api_extended" || { cat "$CASE/run.log"; die 'latest install failed'; }
 expect_version vA
-grep -Fxq 'https://github.com/SklUpp/omp-termux/releases/latest/download/omp-termux.tar.gz' "$CASE/curl.log" || die 'latest tar URL'
-grep -Fxq 'https://github.com/SklUpp/omp-termux/releases/latest/download/omp-termux.tar.gz.sha256' "$CASE/curl.log" || die 'latest sha URL'
+grep -Fxq 'https://github.com/SklUpp/omp-termux/releases/download/v18.16.0-termux-ex-r77f7e6811d20/omp-termux.tar.gz' "$CASE/curl.log" || die 'latest tar URL'
+grep -Fxq 'https://github.com/SklUpp/omp-termux/releases/download/v18.16.0-termux-ex-r77f7e6811d20/omp-termux.tar.gz.sha256' "$CASE/curl.log" || die 'latest sha URL'
+grep -q 'api.github.com' "$CASE/curl.log" || die 'default latest did not resolve an extended release'
 [ ! -s "$CASE/pkg.log" ] || die "default install called pkg: $(cat "$CASE/pkg.log")"
 expect_absent "$LIB_T.old"; expect_absent "$LIB_T.new"
 : > "$CASE/bun.log"
@@ -203,7 +204,7 @@ env -u LD_PRELOAD PREFIX="$CASE/elsewhere" BUN_LOG="$CASE/bun.log" \
 expected=$(printf 'BEGIN|%s|android||%s\nARG=%s\nARG=--version' "$LIB_T/bun" "$PREFIX_T" "$LIB_T/cli.js")
 [ "$(cat "$CASE/bun.log")" = "$expected" ] || die "launcher installed root followed caller PREFIX:
 $(cat "$CASE/bun.log")"
-pass 'latest install, checksum URL, no browser packages, launcher path/args/platform/installed-root'
+pass 'latest install defaults to extended, checksum URL, no browser packages, launcher contract'
 
 # 2. pinned version URL
 new_case version
@@ -415,10 +416,10 @@ printf 'y\ny\n' > "$CASE/answers"
 RUN_STDIN="$CASE/answers" run_install "$assets/good-a" \
 	|| { cat "$CASE/run.log"; die 'non-interactive install failed'; }
 expect_version vA
-grep -Fxq 'https://github.com/SklUpp/omp-termux/releases/latest/download/omp-termux.tar.gz' "$CASE/curl.log" \
-	|| die 'piped stdin changed the standard release URL'
+grep -Fxq 'https://github.com/SklUpp/omp-termux/releases/download/v18.16.0-termux-ex-r77f7e6811d20/omp-termux.tar.gz' "$CASE/curl.log" \
+	|| die 'piped stdin changed the default extended release URL'
 [ ! -s "$CASE/pkg.log" ] || die "piped stdin installed packages: $(cat "$CASE/pkg.log")"
-pass 'piped non-terminal stdin keeps standard build and no browser'
+pass 'piped non-terminal stdin keeps extended build and no browser'
 
 # 19. OMP_EXTENDED=1 selects extended without a flag
 new_case env-extended
@@ -572,16 +573,16 @@ if [ "$have_script" = 1 ]; then
 	# second prompt instead of reaching end-of-input.
 	run_install_tty '\004\004' "$assets/good-a" \
 		|| { cat "$CASE/run.log"; die 'interactive EOF install failed'; }
-	grep -Fxq 'https://github.com/SklUpp/omp-termux/releases/latest/download/omp-termux.tar.gz' "$CASE/curl.log" \
-		|| die 'interactive EOF changed standard release'
+	grep -Fxq 'https://github.com/SklUpp/omp-termux/releases/download/v18.16.0-termux-ex-r77f7e6811d20/omp-termux.tar.gz' "$CASE/curl.log" \
+		|| die 'interactive EOF changed default extended release'
 	[ ! -s "$CASE/pkg.log" ] || die "interactive EOF installed packages: $(cat "$CASE/pkg.log")"
-	pass 'interactive EOF defaults to standard and no browser'
+	pass 'interactive EOF defaults to extended and no browser'
 
 	new_case tty-invalid
 	run_install_tty 'maybe\n\n' "$assets/good-a" \
 		|| { cat "$CASE/run.log"; die 'interactive invalid-answer install failed'; }
-	grep -Fxq 'https://github.com/SklUpp/omp-termux/releases/latest/download/omp-termux.tar.gz' "$CASE/curl.log" \
-		|| die 'invalid interactive answers changed standard release'
+	grep -Fxq 'https://github.com/SklUpp/omp-termux/releases/download/v18.16.0-termux-ex-r77f7e6811d20/omp-termux.tar.gz' "$CASE/curl.log" \
+		|| die 'invalid interactive answers changed default extended release'
 	[ ! -s "$CASE/pkg.log" ] || die "invalid interactive answers installed packages: $(cat "$CASE/pkg.log")"
 	pass 'interactive invalid/empty answers take defaults'
 else

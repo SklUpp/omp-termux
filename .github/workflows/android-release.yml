@@ -25,7 +25,30 @@ env:
   OMP_RELEASE_VARIANT: extended
 
 jobs:
+  tag-check:
+    name: Validate release tag
+    runs-on: ubuntu-latest
+    steps:
+      - name: Validate tag and dispatch ref
+        shell: bash
+        env:
+          TAG: ${{ inputs.tag || github.ref_name }}
+          DISPATCH_REF: ${{ github.ref_name }}
+          REQUESTED_TAG: ${{ inputs.tag }}
+          REPO_URL: https://github.com/${{ github.repository }}.git
+        run: |
+          set -euo pipefail
+          if [ -n "$REQUESTED_TAG" ] && [ "$TAG" != "$DISPATCH_REF" ]; then
+            echo "error: input tag '$TAG' differs from the dispatched ref '$DISPATCH_REF'" >&2
+            exit 1
+          fi
+          if ! git ls-remote --exit-code "$REPO_URL" "refs/tags/$TAG" >/dev/null; then
+            echo "error: tag '$TAG' does not exist" >&2
+            exit 1
+          fi
+
   preflight:
+    needs: [tag-check]
     name: Release preflight
     uses: ./.github/workflows/ci.yml
     with:
@@ -142,7 +165,7 @@ jobs:
         uses: Swatinem/rust-cache@v2
         with:
           shared-key: android-arm64-native
-          key: ${{ hashFiles('android/patches/*.patch', 'android/scripts/build-android-ci.sh', 'android/versions.env') }}
+          key: ${{ hashFiles('android/patches/*.patch', 'android/scripts/build-android-ci.sh', 'android/versions.env', 'android/UPSTREAM_COMMIT') }}
           cache-on-failure: true
           save-if: true
       - name: Enable sccache for cargo
@@ -199,7 +222,7 @@ jobs:
           magic = b"PI_NATIVES_VERSION_STAMP:"
           expected = magic + version.encode("utf-8") + b"\x00"
           data = addon.read_bytes()
-          if magic in data and expected not in data:
+          if magic not in data or expected not in data:
               sys.exit(f"error: {addon} is unstamped or mismatched for {version}")
           print(f"Native addon version stamp verified: {version}")
           PY
@@ -378,7 +401,7 @@ jobs:
           magic = b"PI_NATIVES_VERSION_STAMP:"
           expected = magic + version.encode("utf-8") + b"\x00"
           data = addon.read_bytes()
-          if magic in data and expected not in data:
+          if magic not in data or expected not in data:
               sys.exit(f"error: {addon} is unstamped or mismatched for {version}")
           print(f"Bundle native addon version stamp verified: {version}")
           PY

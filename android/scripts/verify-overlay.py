@@ -63,7 +63,7 @@ checks = {
     f"{NATIVES}/src/crash_handler.rs": "#[cfg(not(target_os = \"android\"))]",
     f"{NATIVES}/src/clipboard.rs": '#[cfg(target_os = "android")]',
     f"{SHELL}/src/proctree.rs": '#[cfg(any(target_os = "linux", target_os = "android"))]',
-    f"{BUILTINS}/src/proc_snapshot.rs": '#[cfg(any(target_os = "linux", target_os = "android"))]',
+    f"{BUILTINS}/src/proc_snapshot.rs": '#[cfg(any(target_os = "linux", target_os = "macos", target_os = "android"))]\nfn env_var_value',
     f"{BUILTINS}/src/ps.rs": '#[cfg(any(target_os = "linux", target_os = "android"))]\nfn ps_total_memory_bytes',
     f"{BUILTINS}/src/sort.rs": '#[cfg(any(target_os = "linux", target_os = "android"))]\nfn linux_cgroup_memory_headroom',
     "packages/coding-agent/src/utils/clipboard.ts": "clipboard copy failed:",

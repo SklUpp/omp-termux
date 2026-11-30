@@ -17,11 +17,12 @@ on:
         default: extended
 
 # A newer run on the same branch supersedes a stale one, so a rerun starts at
-# once instead of queueing behind a run that already failed. Release checkouts
-# (`workflow_call`) keep a unique group: cancelling them would abort a release.
+# once instead of queueing behind a run that already failed. Tag pushes (release
+# preflights) and reusable calls are never cancelled: a reusable workflow sees
+# the caller's event name, so `workflow_call` alone cannot identify them.
 concurrency:
-  group: ci-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || (github.event_name == 'workflow_call' && format('call-{0}', github.run_id) || github.ref_name) }}
-  cancel-in-progress: ${{ github.event_name != 'workflow_call' }}
+  group: ci-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || github.ref_name }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || (github.event_name == 'push' && startsWith(github.ref, 'refs/heads/')) || github.event_name == 'workflow_dispatch' }}
 
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
@@ -83,7 +84,7 @@ jobs:
         uses: Swatinem/rust-cache@v2
         with:
           shared-key: android-overlay-host
-          key: ${{ hashFiles('android/patches/*.patch', 'android/versions.env') }}
+          key: ${{ hashFiles('android/patches/*.patch', 'android/versions.env', 'android/UPSTREAM_COMMIT') }}
           cache-on-failure: true
           save-if: ${{ github.event_name != 'pull_request' }}
       - name: Enable sccache for cargo
@@ -331,7 +332,7 @@ jobs:
         uses: Swatinem/rust-cache@v2
         with:
           shared-key: android-arm64-native
-          key: ${{ hashFiles('android/patches/*.patch', 'android/scripts/build-android-ci.sh', 'android/versions.env') }}
+          key: ${{ hashFiles('android/patches/*.patch', 'android/scripts/build-android-ci.sh', 'android/versions.env', 'android/UPSTREAM_COMMIT') }}
           cache-on-failure: true
           save-if: true
       - name: Enable sccache for cargo
@@ -384,7 +385,7 @@ jobs:
           magic = b"PI_NATIVES_VERSION_STAMP:"
           expected = magic + version.encode("utf-8") + b"\x00"
           data = addon.read_bytes()
-          if magic in data and expected not in data:
+          if magic not in data or expected not in data:
               sys.exit(f"error: {addon} is unstamped or mismatched for {version}")
           print(f"Native addon version stamp verified: {version}")
           PY
@@ -576,7 +577,7 @@ jobs:
           magic = b"PI_NATIVES_VERSION_STAMP:"
           expected = magic + version.encode("utf-8") + b"\x00"
           data = addon.read_bytes()
-          if magic in data and expected not in data:
+          if magic not in data or expected not in data:
               sys.exit(f"error: {addon} is unstamped or mismatched for {version}")
           print(f"Bundle native addon version stamp verified: {version}")
           PY

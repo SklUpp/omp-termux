@@ -126,10 +126,10 @@ omp --version
 
 If stdin is a terminal, the installer asks each question unless the choice is already set.
 Flags, environment variables, and a pinned `OMP_VERSION` can select a choice.
-The choices are extended release and Chromium. Both default to no. Without a terminal, the installer does not ask questions.
+The choices are extended release and Chromium. Extended defaults to yes, Chromium to no. Without a terminal, the installer does not ask questions.
 
-The standard release contains the five port slices (`01-bionic-rust.patch` through `05-android-motion.patch`). The extended release also contains `90-isolation-retained.patch`.
-Use `-ex` or `--extended` to select the extended release. Use `--standard` to select the standard release.
+New releases are extended only: the five port slices (`01-bionic-rust.patch` through `05-android-motion.patch`) plus `90-isolation-retained.patch`.
+Use `-ex` or `--extended` to select the extended release explicitly. Use `--standard` to install an older standard tag.
 Use `--browser` to install Chromium. Use `--no-browser` to skip Chromium.
 `OMP_EXTENDED=0|1` and `OMP_INSTALL_BROWSER=0|1` set the same choices. Flags take priority over these variables.
 `OMP_VERSION='<tag>'` selects an exact release tag. A conflicting explicit channel selection fails. The installer does not select another tag.
@@ -155,11 +155,11 @@ exit with an error and show reinstall instructions.
 Reinstall with the installer used for this device. Keep the release profile:
 
 ```sh
-# standard (default: applies only the 01..05 port slices)
+# extended (current releases; default)
 curl -fsSL https://raw.githubusercontent.com/SklUpp/omp-termux/main/install.sh | sh
 
-# extended (adds 90-isolation-retained.patch)
-curl -fsSL https://raw.githubusercontent.com/SklUpp/omp-termux/main/install.sh | sh -s -- -ex
+# older standard tag (01..05 port slices only)
+curl -fsSL https://raw.githubusercontent.com/SklUpp/omp-termux/main/install.sh | OMP_VERSION=<tag> sh -s -- --standard
 ```
 
 The installer stages the new bundle and attempts rollback if a post-swap check

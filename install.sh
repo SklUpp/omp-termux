@@ -76,7 +76,7 @@ fi
 
 # Extended and Chromium are independent choices. Flags beat environment, the
 # environment beats an interactive prompt. Non-terminals (`curl ... | sh`,
-# redirected stdin) never read stdin: they keep the standard build and no
+# redirected stdin) never read stdin: they keep the extended build and no
 # browser, so a piped installer cannot hang waiting for an answer.
 case "${OMP_EXTENDED:-}" in
     "") ;;
@@ -128,10 +128,10 @@ if [ -z "$EXTENDED" ]; then
         # or change meaning.
         EXTENDED=$PINNED_EXTENDED
     elif [ -t 0 ]; then
-        ask 'Install extended build (-ex)? [y/N]' 0
+        ask 'Install extended build (-ex)? [Y/n]' 1
         EXTENDED=$REPLY
     else
-        EXTENDED=0
+        EXTENDED=1
     fi
 fi
 if [ -z "$BROWSER" ]; then

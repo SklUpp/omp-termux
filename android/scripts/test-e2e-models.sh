@@ -80,13 +80,21 @@ trap cleanup EXIT
 
 pass=0; fail=0; skip=0
 
-run_omp() { # $1 events file, rest: messages
+run_omp() { # $1 events file, rest: messages; no tools can run
+	local out="$1"; shift
+	local args=(-p --mode=json --no-session --no-title --no-tools --cwd "$WORK")
+	[ -n "$MODEL" ] && args+=(--model "$MODEL")
+	: > "$out"
+	# The omp launcher owns the LD_PRELOAD compat shim, so call the launcher.
+	timeout "$CASE_TIMEOUT" "$OMP_BIN" "${args[@]}" "$@" >"$out" 2>"$out.err"
+}
+
+run_omp_tools() { # $1 events file, rest: messages; opt-in auto-approved tools
 	local out="$1"; shift
 	local args=(-p --mode=json --no-session --no-title --cwd "$WORK")
 	[ -n "$MODEL" ] && args+=(--model "$MODEL")
 	[ "$ALLOW_TOOLS" -eq 1 ] && args+=(--auto-approve)
 	: > "$out"
-	# The omp launcher owns the LD_PRELOAD compat shim, so call the launcher.
 	timeout "$CASE_TIMEOUT" "$OMP_BIN" "${args[@]}" "$@" >"$out" 2>"$out.err"
 }
 
@@ -126,7 +134,7 @@ tool_ok() { # $1 events, $2 tool name, $3 substring required in the start args
 		| (reduce ($ev[] | select(.type=="tool_execution_start")) as $s ({}; .[$s.toolCallId] = $s)) as $starts
 		| any($ev[] | select(.type=="tool_execution_end" and .toolName==$name);
 			(($starts[.toolCallId].args | tojson) | contains($needle))
-			and (.result.details.trace.status == 0)
+			and ((.result.details.trace.status // 0) == 0)
 		)' "$1" >/dev/null 2>&1
 }
 
@@ -174,7 +182,7 @@ case_json() {
 
 case_bash_tool() {
 	local json="$WORK/3-bash.json" marker="E2E-BASH-$RANDOM$RANDOM" rc
-	run_omp "$json" "Use the bash tool to run exactly: printf '$marker' > e2e-bash.txt. Then reply DONE only."
+	run_omp_tools "$json" "Use the bash tool to run exactly: printf '$marker' > e2e-bash.txt. Then reply DONE only."
 	rc=$?
 	launcher_error "$json" && { fail_case "$json" "bash tool" "launcher reported an error"; return; }
 	[ "$rc" -eq 0 ] || { fail_case "$json" "bash tool" "omp exited $rc"; return; }
@@ -187,7 +195,7 @@ case_bash_tool() {
 
 case_write_read_tools() {
 	local json="$WORK/4-write-read.json" marker="E2E-TOK-$RANDOM$RANDOM" text rc
-	run_omp "$json" "Use the write tool (not bash) to write exactly the bytes $marker, with no trailing newline, to e2e-token.txt. Then use the read tool to read e2e-token.txt and reply with the file content and nothing else."
+	run_omp_tools "$json" "Use the write tool (not bash) to write exactly the bytes $marker, with no trailing newline, to e2e-token.txt. Then use the read tool to read e2e-token.txt:raw and reply with the file content and nothing else."
 	rc=$?
 	launcher_error "$json" && { fail_case "$json" "write/read tools" "launcher reported an error"; return; }
 	[ "$rc" -eq 0 ] || { fail_case "$json" "write/read tools" "omp exited $rc"; return; }
@@ -222,7 +230,7 @@ case_write_read_tools() {
 # and a failure is final (no retry) so a wrong or errored call cannot pass.
 run_omp_image() { # $1 events file, rest: messages
 	local out="$1"; shift
-	local args=(-p --mode=json --no-session --no-title --cwd "$WORK/image-answer")
+	local args=(-p --mode=json --no-session --no-title --no-tools --cwd "$WORK/image-answer")
 	[ -n "$MODEL" ] && args+=(--model "$MODEL")
 	mkdir -p "$WORK/image-answer"
 	: > "$out"
