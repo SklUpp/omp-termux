@@ -149,8 +149,8 @@ if "export function writeTerminalSequence(data: string): boolean" not in termina
 copy_command = read_required("packages/coding-agent/src/slash-commands/builtin-collaboration.ts")
 if "Copy failed: ${errorMessage(error)}" not in copy_command:
     raise SystemExit("overlay verification failed: /copy does not report a rejected copy")
-if "} finally {\n\t\t\t\tclearSubmittedText(runtime);" not in copy_command:
-    raise SystemExit("overlay verification failed: /copy does not clear the draft after a rejection")
+if "if (!(await copy(" not in copy_command:
+    raise SystemExit("overlay verification failed: /copy does not stop after a rejected copy")
 
 native_index = read_required("packages/natives/native/index.js")
 if ": (nativeBindings.copyToClipboard ?? missingNativeExport(\"copyToClipboard\"));" not in native_index:

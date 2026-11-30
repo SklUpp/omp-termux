@@ -230,116 +230,75 @@ index ff063dc..7c4e040 100644
  
  	#resolveTodoPath(rest: string): string {
 diff --git a/packages/coding-agent/src/slash-commands/builtin-collaboration.ts b/packages/coding-agent/src/slash-commands/builtin-collaboration.ts
-index b21ba4d..9e26f68 100644
+index b21ba4d..6e73772 100644
 --- a/packages/coding-agent/src/slash-commands/builtin-collaboration.ts
 +++ b/packages/coding-agent/src/slash-commands/builtin-collaboration.ts
-@@ -602,58 +602,66 @@ export const BUILTIN_COLLABORATION_SLASH_COMMANDS: ReadonlyArray<SlashCommandSpe
+@@ -602,6 +602,17 @@ export const BUILTIN_COLLABORATION_SLASH_COMMANDS: ReadonlyArray<SlashCommandSpe
  		allowArgs: true,
  		handleTui: async (command, runtime) => {
  			const arg = command.args.trim().toLowerCase();
--			if (!arg) {
--				clearSubmittedText(runtime);
--				await runtime.ctx.showCopySelector();
--				return;
--			}
--			if (arg === "code") {
--				const block = extractLastCodeBlock(runtime.ctx.viewSession.messages);
--				if (!block) {
--					runtime.ctx.showStatus("No code block to copy.");
-+try {
-+				if (!arg) {
++			const copy = async (text: string): Promise<boolean> => {
++				try {
++					await copyToClipboard(text);
++					return true;
++				} catch (error) {
++					// A rejected copy must not escape as an unhandled rejection and leave
++					// the draft in the editor without feedback.
++					runtime.ctx.showWarning(`Copy failed: ${errorMessage(error)}`);
++					return false;
++				}
++			};
+ 			if (!arg) {
+ 				clearSubmittedText(runtime);
+ 				await runtime.ctx.showCopySelector();
+@@ -614,7 +625,10 @@ export const BUILTIN_COLLABORATION_SLASH_COMMANDS: ReadonlyArray<SlashCommandSpe
  					clearSubmittedText(runtime);
-+					await runtime.ctx.showCopySelector();
  					return;
  				}
 -				await copyToClipboard(block.code);
--				runtime.ctx.showStatus("Copied code block to clipboard");
--				clearSubmittedText(runtime);
--				return;
--			}
--			if (arg === "cmd" || arg === "command") {
--				const lastCommand = extractLastCommand(runtime.ctx.viewSession.messages);
--				if (!lastCommand) {
--					runtime.ctx.showStatus("No command to copy.");
-+				if (arg === "code") {
-+					const block = extractLastCodeBlock(runtime.ctx.viewSession.messages);
-+					if (!block) {
-+						runtime.ctx.showStatus("No code block to copy.");
-+						clearSubmittedText(runtime);
-+						return;
-+					}
-+					await copyToClipboard(block.code);
-+					runtime.ctx.showStatus("Copied code block to clipboard");
++				if (!(await copy(block.code))) {
++					clearSubmittedText(runtime);
++					return;
++				}
+ 				runtime.ctx.showStatus("Copied code block to clipboard");
+ 				clearSubmittedText(runtime);
+ 				return;
+@@ -626,7 +640,10 @@ export const BUILTIN_COLLABORATION_SLASH_COMMANDS: ReadonlyArray<SlashCommandSpe
  					clearSubmittedText(runtime);
  					return;
  				}
 -				await copyToClipboard(lastCommand.code);
--				runtime.ctx.showStatus(`Copied ${lastCommand.kind === "bash" ? "bash command" : "eval code"} to clipboard`);
--				clearSubmittedText(runtime);
--				return;
--			}
--			if (arg === "link" || arg === "url") {
--				const link = extractLastLink(runtime.ctx.viewSession.messages);
--				if (!link) {
--					runtime.ctx.showStatus("No link to copy.");
-+				if (arg === "cmd" || arg === "command") {
-+					const lastCommand = extractLastCommand(runtime.ctx.viewSession.messages);
-+					if (!lastCommand) {
-+						runtime.ctx.showStatus("No command to copy.");
-+						clearSubmittedText(runtime);
-+						return;
-+					}
-+					await copyToClipboard(lastCommand.code);
-+					runtime.ctx.showStatus(`Copied ${lastCommand.kind === "bash" ? "bash command" : "eval code"} to clipboard`);
++				if (!(await copy(lastCommand.code))) {
++					clearSubmittedText(runtime);
++					return;
++				}
+ 				runtime.ctx.showStatus(`Copied ${lastCommand.kind === "bash" ? "bash command" : "eval code"} to clipboard`);
+ 				clearSubmittedText(runtime);
+ 				return;
+@@ -638,7 +655,10 @@ export const BUILTIN_COLLABORATION_SLASH_COMMANDS: ReadonlyArray<SlashCommandSpe
  					clearSubmittedText(runtime);
  					return;
  				}
 -				await copyToClipboard(link.href);
--				runtime.ctx.showStatus("Copied link to clipboard");
-+				if (arg === "link" || arg === "url") {
-+					const link = extractLastLink(runtime.ctx.viewSession.messages);
-+					if (!link) {
-+						runtime.ctx.showStatus("No link to copy.");
-+						clearSubmittedText(runtime);
-+						return;
-+					}
-+					await copyToClipboard(link.href);
-+					runtime.ctx.showStatus("Copied link to clipboard");
++				if (!(await copy(link.href))) {
 +					clearSubmittedText(runtime);
 +					return;
 +				}
-+				if (arg === "local") {
-+					// Created first, so the copied path is one to cd into or drop files in.
-+					const localRoot = runtime.ctx.session.localRoot;
-+					await fs.mkdir(localRoot, { recursive: true });
-+					await copyToClipboard(localRoot);
-+					runtime.ctx.showStatus(`Copied ${shortenPath(localRoot)} to clipboard`);
-+					clearSubmittedText(runtime);
-+					return;
-+				}
-+				runtime.ctx.showStatus("Usage: /copy [code|cmd|link|local]");
+ 				runtime.ctx.showStatus("Copied link to clipboard");
  				clearSubmittedText(runtime);
--				return;
--			}
--			if (arg === "local") {
--				// Created first, so the copied path is one to cd into or drop files in.
--				const localRoot = runtime.ctx.session.localRoot;
--				await fs.mkdir(localRoot, { recursive: true });
+ 				return;
+@@ -647,7 +667,10 @@ export const BUILTIN_COLLABORATION_SLASH_COMMANDS: ReadonlyArray<SlashCommandSpe
+ 				// Created first, so the copied path is one to cd into or drop files in.
+ 				const localRoot = runtime.ctx.session.localRoot;
+ 				await fs.mkdir(localRoot, { recursive: true });
 -				await copyToClipboard(localRoot);
--				runtime.ctx.showStatus(`Copied ${shortenPath(localRoot)} to clipboard`);
-+			} catch (error) {
-+				// A rejected copy must not escape as an unhandled rejection and leave
-+				// the draft in the editor without feedback.
-+				runtime.ctx.showWarning(`Copy failed: ${errorMessage(error)}`);
-+			} finally {
++				if (!(await copy(localRoot))) {
++					clearSubmittedText(runtime);
++					return;
++				}
+ 				runtime.ctx.showStatus(`Copied ${shortenPath(localRoot)} to clipboard`);
  				clearSubmittedText(runtime);
--				return;
- 			}
--			runtime.ctx.showStatus("Usage: /copy [code|cmd|link|local]");
--			clearSubmittedText(runtime);
- 		},
- 	},
- 	{
+ 				return;
 diff --git a/packages/coding-agent/src/tools/ask.ts b/packages/coding-agent/src/tools/ask.ts
 index f7af99a..0549112 100644
 --- a/packages/coding-agent/src/tools/ask.ts
