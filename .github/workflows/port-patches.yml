@@ -118,7 +118,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          bun install --frozen-lockfile --ignore-scripts || bun install --ignore-scripts
+          bun install --frozen-lockfile --ignore-scripts
           rm -rf .bun-cache node_modules
       - name: Commit and publish generated tree
         shell: bash

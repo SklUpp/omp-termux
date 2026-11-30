@@ -12,7 +12,7 @@ on:
         required: true
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: ${{ format('android-release-extended-{0}', inputs.tag || github.ref_name) }}
@@ -28,24 +28,33 @@ jobs:
   tag-check:
     name: Validate release tag
     runs-on: ubuntu-latest
+    outputs:
+      sha: ${{ steps.tag.outputs.sha }}
     steps:
       - name: Validate tag and dispatch ref
+        id: tag
         shell: bash
         env:
           TAG: ${{ inputs.tag || github.ref_name }}
-          DISPATCH_REF: ${{ github.ref_name }}
-          REQUESTED_TAG: ${{ inputs.tag }}
+          REF: ${{ github.ref }}
           REPO_URL: https://github.com/${{ github.repository }}.git
         run: |
           set -euo pipefail
-          if [ -n "$REQUESTED_TAG" ] && [ "$TAG" != "$DISPATCH_REF" ]; then
-            echo "error: input tag '$TAG' differs from the dispatched ref '$DISPATCH_REF'" >&2
+          if [ "$REF" != "refs/tags/$TAG" ]; then
+            echo "error: release runs only from refs/tags/$TAG (got '$REF')" >&2
             exit 1
           fi
-          if ! git ls-remote --exit-code "$REPO_URL" "refs/tags/$TAG" >/dev/null; then
+          refs=$(git ls-remote "$REPO_URL" "refs/tags/$TAG" "refs/tags/$TAG^{}") || {
             echo "error: tag '$TAG' does not exist" >&2
             exit 1
+          }
+          sha=$(printf '%s\n' "$refs" | awk -v ref="refs/tags/$TAG^{}" '$2 == ref { print $1 }')
+          [ -n "$sha" ] || sha=$(printf '%s\n' "$refs" | awk -v ref="refs/tags/$TAG" '$2 == ref { print $1 }')
+          if [[ ! "$sha" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "error: could not resolve tag '$TAG' to a commit" >&2
+            exit 1
           fi
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
 
   preflight:
     needs: [tag-check]
@@ -58,7 +67,7 @@ jobs:
 
   native-addon-build:
     name: Android arm64 native addon
-    needs: [preflight]
+    needs: [tag-check, preflight]
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -72,7 +81,7 @@ jobs:
 
       - uses: actions/checkout@v4
         with:
-          ref: ${{ env.RELEASE_TAG }}
+          ref: ${{ needs.tag-check.outputs.sha }}
           fetch-depth: 0
       - name: Prepare clean upstream and apply Android patch queue
         shell: bash
@@ -238,12 +247,12 @@ jobs:
           if-no-files-found: error
   js-bundle-build:
     name: Termux JS bundle
-    needs: [preflight]
+    needs: [tag-check, preflight]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ env.RELEASE_TAG }}
+          ref: ${{ needs.tag-check.outputs.sha }}
           fetch-depth: 0
       - name: Prepare clean upstream and apply Android patch queue
         shell: bash
@@ -307,12 +316,14 @@ jobs:
 
   release-publish:
     name: Publish release
-    needs: [native-addon-build, js-bundle-build]
+    needs: [tag-check, native-addon-build, js-bundle-build]
+    permissions:
+      contents: write
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ env.RELEASE_TAG }}
+          ref: ${{ needs.tag-check.outputs.sha }}
           fetch-depth: 0
       - name: Load Android manifest environment
         run: |
@@ -438,6 +449,21 @@ jobs:
           # Probe dry-run without .deb cache (CI has no Termux chromium)
           bash android/scripts/verify-browser.sh --help | grep -q '149.0.7827.155'
           echo "browser bundle-absence OK"
+
+      - name: Recheck the tag still points at the built commit
+        shell: bash
+        env:
+          TAG: ${{ env.RELEASE_TAG }}
+          EXPECTED: ${{ needs.tag-check.outputs.sha }}
+          REPO_URL: https://github.com/${{ github.repository }}.git
+        run: |
+          set -euo pipefail
+          head=$(git rev-parse HEAD)
+          [ "$head" = "$EXPECTED" ] || { echo "error: checkout $head != validated $EXPECTED" >&2; exit 1; }
+          refs=$(git ls-remote "$REPO_URL" "refs/tags/$TAG" "refs/tags/$TAG^{}")
+          now=$(printf '%s\n' "$refs" | awk -v ref="refs/tags/$TAG^{}" '$2 == ref { print $1 }')
+          [ -n "$now" ] || now=$(printf '%s\n' "$refs" | awk -v ref="refs/tags/$TAG" '$2 == ref { print $1 }')
+          [ "$now" = "$EXPECTED" ] || { echo "error: tag $TAG moved to $now during the build" >&2; exit 1; }
 
       - name: Attach to release
         uses: softprops/action-gh-release@v2
