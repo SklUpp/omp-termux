@@ -134,12 +134,17 @@ export async function copyToClipboard(
 	text: string,
 	options?: { terminalOnly?: boolean; passthrough?: boolean },
 ): Promise<void> {
+	let delivered = false;
 	if (process.stdout.isTTY) {
 		const osc = `\x1b]52;c;${Buffer.from(text).toString("base64")}\x07`;
 		const driver = options?.passthrough ? activeTerminalDriver() : null;
 		const wrapped = driver?.passthrough(osc) ?? osc;
 		// tmux may accept OSC 52 into its paste buffer even when passthrough is disabled.
-		writeTerminalSequence(wrapped !== osc && driver?.capabilities.multiplexer === "tmux" ? osc + wrapped : wrapped);
+		// A worker thread and a closed stdout cannot deliver the sequence, so only a
+		// real write counts as a successful copy.
+		delivered = writeTerminalSequence(
+			wrapped !== osc && driver?.capabilities.multiplexer === "tmux" ? osc + wrapped : wrapped,
+		);
 	}
 
 	// A selection made over SSH belongs to the client, never to a desktop on the server.
@@ -160,9 +165,13 @@ export async function copyToClipboard(
 		if (process.env.TERMUX_VERSION) {
 			try {
 				await spawnCapture(["termux-clipboard-set"], { input: text, timeoutMs: 5000 });
+				delivered = true;
 				return;
-			} catch {
-				// Fall through to native
+			} catch (error) {
+				logger.warn("clipboard: termux-clipboard-set failed; trying native bridge", {
+					error: String(error),
+				});
+				// Fall through to native.
 			}
 		}
 		// macOS: prefer `pbcopy` over the in-process AppKit write, mirroring the
@@ -188,15 +197,21 @@ export async function copyToClipboard(
 					timeoutMs: 5000,
 					env: { ...process.env, LANG: "en_US.UTF-8", LC_ALL: "en_US.UTF-8" },
 				});
+				delivered = true;
 				return;
-			} catch {
+			} catch (error) {
+				logger.warn("clipboard: pbcopy failed; trying native bridge", { error: String(error) });
 				// Fall through to native.
 			}
 		}
 
 		await nativeCopyToClipboard(text);
-	} catch {
-		// Ignore — clipboard copy is best-effort
+		delivered = true;
+	} catch (error) {
+		if (!delivered) {
+			throw error instanceof Error ? error : new Error(`clipboard copy failed: ${String(error)}`);
+		}
+		logger.warn("clipboard: copy failed after OSC 52 was emitted", { error: String(error) });
 	} finally {
 		releaseWrite?.();
 	}

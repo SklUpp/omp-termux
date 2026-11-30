@@ -296,6 +296,12 @@ async function checkForNewVersion(currentVersion: string): Promise<string | unde
 	if (!cfgStartupCheckUpdate.get(settings) && !cfgUpdateAuto.get(settings)) {
 		return;
 	}
+	// Android updates only through the port installer; `omp update` refuses, so
+	// a "run omp update" notification would be wrong advice.
+	const { isAndroidUpdateHost } = require("./cli/update-cli") as typeof UpdateCli;
+	if (isAndroidUpdateHost()) {
+		return;
+	}
 	try {
 		// Checkouts update through git and a manager (Tern) updates its omp itself:
 		// "run omp update" would be wrong advice for both.
