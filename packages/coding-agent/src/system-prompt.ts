@@ -250,10 +250,15 @@ function renderActiveRepoContextPrompt(activeRepoContext: ActiveRepoContext | nu
 const SYSTEM_PROMPT_PREP_TIMEOUT_MS = 5000;
 /** Workstation facts the model needs to pick commands and paths: platform/release and CPU architecture. */
 function getEnvironmentInfo(): Array<{ label: string; value: string }> {
-	return [
+	const items = [
 		{ label: "OS", value: `${os.platform()} ${os.release()}` },
 		{ label: "Arch", value: os.arch() },
 	];
+	if (process.platform === "android") {
+		const prefix = process.env.OMP_ANDROID_PREFIX || process.env.PREFIX || "/data/data/com.termux/files/usr";
+		items.push({ label: "Runtime", value: `Termux (PREFIX=${prefix}; Bionic/arm64, no /bin/bash or /tmp)` });
+	}
+	return items;
 }
 
 /** Discover TITLE_SYSTEM.md file for automatic session-title prompt overrides */
