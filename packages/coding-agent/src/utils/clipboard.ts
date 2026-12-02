@@ -142,9 +142,11 @@ export async function copyToClipboard(
 	options?: { terminalOnly?: boolean; passthrough?: boolean; html?: string },
 ): Promise<void> {
 	const rich = options?.html !== undefined;
-	if (!rich) copyThroughTerminal(text, options);
+	let delivered = !rich && copyThroughTerminal(text, options);
 	// A selection made over SSH belongs to the client, never to a desktop on the server.
-	if (!options?.terminalOnly) await copyNatively(text);
+	if (!options?.terminalOnly) {
+		delivered = (await copyNatively(text, delivered)) || delivered;
+	}
 	if (rich) copyThroughTerminal(text, options);
 }
 
@@ -157,8 +159,9 @@ const OSC5522_CHUNK = 3072;
  * `wdata` packets (the type base64 in their metadata), and the empty `wdata`
  * that ends it.
  */
-function copyThroughTerminal(text: string, options?: { passthrough?: boolean; html?: string }): void {
-	if (!process.stdout.isTTY) return;
+function copyThroughTerminal(text: string, options?: { passthrough?: boolean; html?: string }): boolean {
+	let delivered = false;
+	if (!process.stdout.isTTY) return delivered;
 	let osc = `\x1b]52;c;${Buffer.from(text).toString("base64")}\x07`;
 	if (options?.html !== undefined) {
 		osc += "\x1b]5522;type=write\x07";
@@ -177,12 +180,13 @@ function copyThroughTerminal(text: string, options?: { passthrough?: boolean; ht
 	const driver = options?.passthrough ? activeTerminalDriver() : null;
 	const wrapped = driver?.passthrough(osc) ?? osc;
 	// tmux may accept OSC 52 into its paste buffer even when passthrough is disabled.
-	writeTerminalSequence(wrapped !== osc && driver?.capabilities.multiplexer === "tmux" ? osc + wrapped : wrapped);
+	delivered = writeTerminalSequence(wrapped !== osc && driver?.capabilities.multiplexer === "tmux" ? osc + wrapped : wrapped);
+	return delivered;
 }
 
 /** The native half of {@link copyToClipboard}: best effort, for local sessions. */
-async function copyNatively(text: string): Promise<void> {
-	// Keep pbcopy, document-header writes, and native fallbacks in invocation order.
+async function copyNatively(text: string, alreadyDelivered = false): Promise<boolean> {
+	let delivered = alreadyDelivered;
 	let releaseWrite: (() => void) | undefined;
 	if (process.platform === "darwin") {
 		const previousWrite = macClipboardWrite;
@@ -197,9 +201,13 @@ async function copyNatively(text: string): Promise<void> {
 		if (process.env.TERMUX_VERSION) {
 			try {
 				await spawnCapture(["termux-clipboard-set"], { input: text, timeoutMs: 5000 });
-				return;
-			} catch {
-				// Fall through to native
+				delivered = true;
+				return true;
+			} catch (error) {
+				logger.warn("clipboard: termux-clipboard-set failed; trying native bridge", {
+					error: String(error),
+				});
+				// Fall through to native.
 			}
 		}
 		// macOS: prefer `pbcopy` over the in-process AppKit write, mirroring the
@@ -225,15 +233,22 @@ async function copyNatively(text: string): Promise<void> {
 					timeoutMs: 5000,
 					env: { ...process.env, LANG: "en_US.UTF-8", LC_ALL: "en_US.UTF-8" },
 				});
-				return;
-			} catch {
+				delivered = true;
+				return true;
+			} catch (error) {
+				logger.warn("clipboard: pbcopy failed; trying native bridge", { error: String(error) });
 				// Fall through to native.
 			}
 		}
 
 		await nativeCopyToClipboard(text);
-	} catch {
-		// Ignore — clipboard copy is best-effort
+		return true;
+	} catch (error) {
+		if (!delivered) {
+			throw error instanceof Error ? error : new Error(`clipboard copy failed: ${String(error)}`);
+		}
+		logger.warn("clipboard: copy failed after OSC 52 was emitted", { error: String(error) });
+		return delivered;
 	} finally {
 		releaseWrite?.();
 	}
