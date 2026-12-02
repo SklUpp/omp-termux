@@ -737,7 +737,7 @@ index bb1750bb..9b6af512 100644
  	const existing = await Bun.file(jsPath).text();
  	const generatedBlock = buildGeneratedBlock(dts);
 diff --git a/packages/natives/test/ipc.test.ts b/packages/natives/test/ipc.test.ts
-index d8de2f5c..074799d3 100644
+index d8de2f5..e6cece2 100644
 --- a/packages/natives/test/ipc.test.ts
 +++ b/packages/natives/test/ipc.test.ts
 @@ -155,7 +155,15 @@ describe("native IPC", () => {
@@ -757,21 +757,22 @@ index d8de2f5c..074799d3 100644
  		expect(ipcEndpoint(dir, name)).toBe(endpoint);
  		expect(Buffer.byteLength(endpoint)).toBeLessThan(104);
  		await listen(endpoint, LINES, connection => connection.start(line => connection.send(line.toUpperCase()), noop));
-@@ -166,6 +174,51 @@ describe("native IPC", () => {
+@@ -166,6 +174,52 @@ describe("native IPC", () => {
  		expect(seen.events).toEqual(["RELOCATED"]);
  	});
  
 +	test.skipIf(isWindows)("relocated endpoint is stable across processes with different TMPDIR", async () => {
-+		const dir = path.join(await tempDir(), "d".repeat(120));
++		const dir = path.join(tempDir("pi-ipc-"), "d".repeat(120));
 +		const name = `cross-${process.pid}`;
 +		const endpoint = ipcEndpoint(dir, name);
-+		const { accepted } = await acceptingServer(endpoint, { framing: "lines" });
++		const accepted = Promise.withResolvers<IpcConnection>();
++		await listen(endpoint, LINES, connection => accepted.resolve(connection));
 +
 +		// The child inherits the install (PREFIX) but a different per-shell TMPDIR.
 +		// Naming must ignore it, otherwise the child dials another socket than the
 +		// live broker listens on.
 +		const nativeEntry = path.resolve(import.meta.dir, "../native/index.js");
-+		const scriptPath = path.join(await tempDir(), "child.ts");
++		const scriptPath = path.join(tempDir("pi-ipc-"), "child.ts");
 +		await Bun.write(
 +			scriptPath,
 +			`import { IpcConnection, ipcEndpoint } from ${JSON.stringify(nativeEntry)};
@@ -784,13 +785,13 @@ index d8de2f5c..074799d3 100644
 +`,
 +		);
 +		const child = Bun.spawn([process.execPath, scriptPath], {
-+			env: { ...process.env, TMPDIR: await tempDir() },
++			env: { ...process.env, TMPDIR: tempDir("pi-ipc-") },
 +			stdout: "pipe",
 +			stderr: "pipe",
 +		});
 +		cleanups.push(() => child.kill());
 +
-+		const peer = record(await accepted);
++		const peer = record(await accepted.promise);
 +		// The child sends, drains, then destroys its connection; the peer sees
 +		// the message followed by the natural close. Waiting for both removes
 +		// the race where close arrived just before the assertion.
