@@ -186,46 +186,64 @@ python3 - <<'PY'
 from pathlib import Path
 p = Path("Cargo.toml")
 text = p.read_text()
-# Force low-memory keys on existing [profile.ci] block until next [profile.
 import re
-m = re.search(r"(?ms)^\[profile\.ci\]\n(.*?)(?=^\[|\Z)", text)
-if not m:
-    raise SystemExit("missing [profile.ci] in Cargo.toml")
-body = m.group(1)
-replacements = {
-    # Inherit release (not dev): dev defaults CGU=256 and package.* opt=2.
-    # ThinLTO with CGU=16 shrinks .text/.rela.dyn and dlopen latency while
-    # keeping runner peak RAM bounded under CARGO_BUILD_JOBS=2; preserve
-    # Cargo.toml panic = "unwind" so Blocking::compute/uutils recover safely.
-    "inherits": 'inherits = "release"',
-    "lto": 'lto = "thin"',
-    "codegen-units": "codegen-units = 16",
-    "debug": "debug = false",
-    "opt-level": 'opt-level = 3',
-    "incremental": "incremental = true",
-    "strip": 'strip = "symbols"',
-lines = []
-seen = set()
-for line in body.splitlines(True):
-    key = line.split("=", 1)[0].strip() if "=" in line else ""
-    if key in replacements:
-        lines.append(replacements[key] + "\n")
-        seen.add(key)
-    else:
-        lines.append(line)
-for key, val in replacements.items():
-    if key not in seen:
-        lines.append(val + "\n")
-new_body = "".join(lines)
-text = text[: m.start(1)] + new_body + text[m.end(1) :]
-if '[profile.ci.package."*"]' not in text:
-    text += """
 
-[profile.ci.package."*"]
-opt-level = 3
-debug = false
-codegen-units = 16
-"""
+def upsert_section(doc: str, header: str, replacements: dict[str, str], required: bool = False) -> str:
+    pattern = rf"(?ms)^{re.escape(header)}\n(.*?)(?=^\[|\Z)"
+    m = re.search(pattern, doc)
+    if not m:
+        if required:
+            raise SystemExit(f"missing {header} in Cargo.toml")
+        block = "\n".join(replacements.values())
+        return doc.rstrip() + f"\n\n{header}\n{block}\n"
+    lines = []
+    seen = set()
+    for line in m.group(1).splitlines(True):
+        key = line.split("=", 1)[0].strip() if "=" in line else ""
+        if key in replacements:
+            lines.append(replacements[key] + "\n")
+            seen.add(key)
+        else:
+            lines.append(line)
+    for key, val in replacements.items():
+        if key not in seen:
+            lines.append(val + "\n")
+    return doc[: m.start(1)] + "".join(lines) + doc[m.end(1) :]
+
+text = upsert_section(
+    text,
+    "[profile.ci]",
+    {
+        "inherits": 'inherits = "release"',
+        "lto": 'lto = "thin"',
+        "codegen-units": "codegen-units = 16",
+        "debug": "debug = false",
+        "opt-level": "opt-level = 3",
+        "incremental": "incremental = true",
+        "strip": 'strip = "symbols"',
+    },
+    required=True,
+)
+text = upsert_section(
+    text,
+    '[profile.ci.package."*"]',
+    {
+        "opt-level": 'opt-level = "s"',
+        "debug": "debug = false",
+        "codegen-units": "codegen-units = 16",
+    },
+)
+hot_crates = [
+    ("crates/builtins/Cargo.toml", "omp-builtins"),
+    ("crates/shell/Cargo.toml", "omp-shell"),
+    ("crates/diff/Cargo.toml", "omp-diff"),
+    ("crates/xfs/Cargo.toml", "omp-xfs"),
+    ("crates/edit/Cargo.toml", "omp-edit"),
+    ("crates/natives/Cargo.toml", "omp-natives"),
+]
+for manifest, pkg in hot_crates:
+    if Path(manifest).exists():
+        text = upsert_section(text, f"[profile.ci.package.{pkg}]", {"opt-level": "opt-level = 3"})
 p.write_text(text)
 print("patched [profile.ci] for low-memory Android build")
 PY
