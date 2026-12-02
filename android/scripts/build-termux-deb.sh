@@ -65,7 +65,7 @@ for req in bun cli.js libomp-compat.so node_modules/@oh-my-pi/pi-natives/native/
 	[ -s "$BUNDLE_DIR/$req" ] || { echo "error: missing required bundle file: $BUNDLE_DIR/$req" >&2; exit 1; }
 done
 
-if find "$BUNDLE_DIR" \( -iname '*chromium*' -o -name 'chrome' -o -name 'headless_shell' \) | grep -q .; then
+if [ -n "$(find "$BUNDLE_DIR" \( -iname '*chromium*' -o -name 'chrome' -o -name 'headless_shell' \) -print -quit)" ]; then
 	echo "error: bundle contains Chromium artifacts; refusing to package .deb" >&2
 	exit 1
 fi
@@ -83,8 +83,11 @@ LIB_DIR_TARGET="$PREFIX_DIR/lib/omp-termux"
 mkdir -p "$STAGE/DEBIAN" "$STAGE/$LIB_REL" "$STAGE/$BIN_REL"
 cp -R "$BUNDLE_DIR/." "$STAGE/$LIB_REL/"
 
+find "$STAGE" -type d -exec chmod 0755 {} +
+find "$STAGE/$LIB_REL" -type f -exec chmod 0644 {} +
 chmod 0755 \
 	"$STAGE/$LIB_REL/bun" \
+	"$STAGE/$LIB_REL/cli.js" \
 	"$STAGE/$LIB_REL/libomp-compat.so" \
 	"$STAGE/$LIB_REL/node_modules/@oh-my-pi/pi-natives/native/pi_natives.android-arm64.node"
 
@@ -139,9 +142,9 @@ for needle in \
 	"./$LIB_REL/cli.js" \
 	"./$LIB_REL/libomp-compat.so" \
 	"./$LIB_REL/node_modules/@oh-my-pi/pi-natives/native/pi_natives.android-arm64.node"; do
-	printf '%s\n' "$CONTENTS" | grep -Fq "$needle" || { echo "error: missing $needle in $OUT_DEB" >&2; exit 1; }
+	grep -F -- "$needle" >/dev/null <<<"$CONTENTS" || { echo "error: missing $needle in $OUT_DEB" >&2; exit 1; }
 done
-if printf '%s\n' "$CONTENTS" | grep -qiE 'chromium|headless_shell|(^|/)chrome$'; then
+if grep -iE -- 'chromium|headless_shell|(^|/)chrome$' >/dev/null <<<"$CONTENTS"; then
 	echo "error: unexpected Chromium entry in $OUT_DEB" >&2
 	exit 1
 fi
