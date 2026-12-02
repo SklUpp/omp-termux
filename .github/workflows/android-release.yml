@@ -87,7 +87,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ needs.tag-check.outputs.sha }}
-          fetch-depth: 0
+          fetch-depth: 1
       - name: Prepare clean upstream and apply Android patch queue
         shell: bash
         run: bash android/scripts/prepare-clean-upstream.sh
@@ -97,12 +97,14 @@ jobs:
           set -euo pipefail
           grep -v '^#' android/versions.env >> "$GITHUB_ENV"
 
-      - name: Install system dependencies
+      - name: Ensure ninja-build
         run: |
           set -euo pipefail
-          export DEBIAN_FRONTEND=noninteractive
-          timeout 300 sudo apt-get update -qq
-          timeout 300 sudo apt-get install -y ninja-build cmake python3 unzip
+          if ! command -v ninja >/dev/null 2>&1 && ! command -v ninja-build >/dev/null 2>&1; then
+            export DEBIAN_FRONTEND=noninteractive
+            timeout 300 sudo apt-get update -qq
+            timeout 300 sudo apt-get install -y --no-install-recommends ninja-build
+          fi
 
       - name: Verify Android overlay and release tag
         run: python3 android/scripts/verify-overlay.py
@@ -111,22 +113,7 @@ jobs:
         run: python3 android/scripts/check-release-inputs.py
 
       - name: Verify browser prerequisite metadata (no bundle)
-        run: |
-          set -euo pipefail
-          # Pinned Termux:X11 chromium 149.0.7827.155 — metadata only, no binary bundled
-          grep -q '149.0.7827.155' android/scripts/verify-browser.sh
-          grep -q '36500e23ad23bf2616bb4f215a297ba5a2b9e625992362b9b9c6bd05e0a27272' android/scripts/verify-browser.sh
-          grep -q 'packages.termux.dev/apt/termux-x11' android/scripts/verify-browser.sh
-          grep -q '\$PREFIX/lib/chromium/chrome' android/scripts/verify-browser.sh
-          bash -n android/scripts/verify-browser.sh
-          bash -n android/scripts/smoke-browser.sh
-          bash android/scripts/verify-browser.sh --help >/dev/null
-          bash android/scripts/smoke-browser.sh --help >/dev/null
-          # Ensure release docs reference same pin
-          grep -q '149.0.7827.155' android/docs/verification.md
-          grep -q '36500e23ad23bf2616bb4f215a297ba5a2b9e625992362b9b9c6bd05e0a27272' android/docs/verification.md
-          echo "browser metadata OK — external Termux:X11, not bundled"
-
+        run: bash android/scripts/verify-browser.sh --check-metadata
       - name: Install Rust target
         run: |
           set -euo pipefail
@@ -168,9 +155,6 @@ jobs:
         uses: oven-sh/setup-bun@v2
         with:
           bun-version: ${{ env.BUN_BOOTSTRAP_VERSION }}
-
-      - name: Install JS dependencies
-        run: bun install --minimum-release-age 0
       # The Android cross-compile is fully cacheable: key it on the Rust patch
       # queue, the profile rewrite in the build script, and the manifest pin.
       - name: Cache Rust artifacts
@@ -251,7 +235,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ needs.tag-check.outputs.sha }}
-          fetch-depth: 0
+          fetch-depth: 1
       - name: Prepare clean upstream and apply Android patch queue
         shell: bash
         run: bash android/scripts/prepare-clean-upstream.sh
@@ -268,24 +252,9 @@ jobs:
         run: python3 android/scripts/check-release-inputs.py
 
       - name: Verify browser prerequisite metadata (no bundle)
-        run: |
-          set -euo pipefail
-          grep -q '149.0.7827.155' android/scripts/verify-browser.sh
-          grep -q '36500e23ad23bf2616bb4f215a297ba5a2b9e625992362b9b9c6bd05e0a27272' android/scripts/verify-browser.sh
-          bash -n android/scripts/verify-browser.sh
-          bash -n android/scripts/smoke-browser.sh
-          bash android/scripts/verify-browser.sh --help >/dev/null
-          # Bundle does not yet exist — metadata check only
-          echo "browser metadata OK"
+        run: bash android/scripts/verify-browser.sh --check-metadata
 
-      - name: Install Bun
-        uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: ${{ env.BUN_BOOTSTRAP_VERSION }}
-
-      - name: Install JS dependencies
-        run: bun install --minimum-release-age 0
-
+      - uses: ./.github/actions/bun-install
       - name: Build JavaScript bundle
         run: |
           set -euo pipefail
@@ -322,7 +291,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ needs.tag-check.outputs.sha }}
-          fetch-depth: 0
+          fetch-depth: 1
       - name: Verify checkout matches the validated tag commit
         shell: bash
         env:
@@ -335,28 +304,12 @@ jobs:
         run: |
           set -euo pipefail
           grep -v '^#' android/versions.env >> "$GITHUB_ENV"
-      - name: Prepare clean upstream and apply Android patch queue
-        shell: bash
-        run: bash android/scripts/prepare-clean-upstream.sh
-
-      - name: Verify Android overlay and release tag
-        run: python3 android/scripts/verify-overlay.py
-
-      - name: Validate release inputs
-        run: python3 android/scripts/check-release-inputs.py
-
-      - name: Verify browser prerequisite metadata (no bundle)
+      - name: Verify release tag and browser metadata
         run: |
           set -euo pipefail
-          grep -q '149.0.7827.155' android/scripts/verify-browser.sh
-          grep -q '36500e23ad23bf2616bb4f215a297ba5a2b9e625992362b9b9c6bd05e0a27272' android/scripts/verify-browser.sh
-          grep -q 'packages.termux.dev/apt/termux-x11' android/scripts/verify-browser.sh
-          bash -n android/scripts/verify-browser.sh
-          bash -n android/scripts/smoke-browser.sh
-          bash android/scripts/verify-browser.sh --help >/dev/null
-          bash android/scripts/smoke-browser.sh --help >/dev/null
-          echo "browser metadata OK"
-
+          python3 android/scripts/verify-overlay.py --check-tag
+          bash android/scripts/verify-browser.sh --check-metadata
+          bash -n android/scripts/build-termux-deb.sh
       - name: Download native addon
         uses: actions/download-artifact@v4
         with:
@@ -442,20 +395,14 @@ jobs:
           (cd packages/natives/native && sha256sum -c pi_natives.android-arm64.node.sha256)
 
           # Browser bundle-absence gate — Chromium must NOT be in OMP bundle (external apt only)
-          echo "checking OMP bundle does not contain Chromium"
-          ! tar -tzf omp-termux.tar.gz | grep -qi chromium
-          ! tar -tzf omp-termux.tar.gz | grep -q './chrome'
-          ! tar -tzf omp-termux.tar.gz | grep -q 'headless_shell'
           bash android/scripts/verify-browser.sh --check-bundle ./omp-termux.tar.gz
-          # Browser scripts metadata check on runner (no device binary)
-          bash -n android/scripts/verify-browser.sh
-          bash -n android/scripts/smoke-browser.sh
-          bash android/scripts/verify-browser.sh --help >/dev/null
-          bash android/scripts/smoke-browser.sh --help >/dev/null
-          # Probe dry-run without .deb cache (CI has no Termux chromium)
-          bash android/scripts/verify-browser.sh --help | grep -q '149.0.7827.155'
-          echo "browser bundle-absence OK"
 
+          # Autonomous single Termux .deb package
+          bash android/scripts/build-termux-deb.sh \
+            --bundle termux-bundle \
+            --tag "$RELEASE_TAG" \
+            --out omp-termux.deb
+          bash android/scripts/verify-browser.sh --check-bundle ./omp-termux.deb
       - name: Recheck the tag still points at the built commit
         shell: bash
         env:
@@ -478,6 +425,8 @@ jobs:
           files: |
             omp-termux.tar.gz
             omp-termux.tar.gz.sha256
+            omp-termux.deb
+            omp-termux.deb.sha256
             packages/natives/native/pi_natives.android-arm64.node
             packages/natives/native/pi_natives.android-arm64.node.sha256
             android/scripts/verify-browser.sh

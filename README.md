@@ -1,35 +1,37 @@
-# omp-termux
+# oh-my-pi for Termux (Android arm64)
 
-Android/arm64 port of [oh-my-pi](https://github.com/can1357/oh-my-pi) for [Termux](https://github.com/termux/termux-app).
+Native Bionic port of [oh-my-pi](https://github.com/can1357/oh-my-pi) for Termux on `aarch64` Android.
+Releases ship an autonomous single package (`omp-termux.deb`) and a tarball (`omp-termux.tar.gz`), each bundling official Bionic Bun, split JS chunks, `libomp-compat.so`, and `pi_natives.android-arm64.node`.
 
-The port runs OMP with Android Bun and an arm64 native addon. It does not require root or a Linux compatibility layer.
-New releases are extended only and add retained isolated workspaces and deferred integration. Older standard tags remain installable with `--standard`.
-Chromium is optional. Audio, desktop automation, and full display capture are not supported.
+## Install (Termux aarch64)
 
-## Requirements
-
-Termux on Android arm64 (aarch64), API 24 or later. Use [F-Droid](https://f-droid.org/packages/com.termux/) or [GitHub](https://github.com/termux/termux-app/releases).
-
-## Install
+**Autonomous `.deb` package (recommended):**
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/SklUpp/omp-termux/main/install.sh -o "$PREFIX/tmp/omp-install.sh"
-less "$PREFIX/tmp/omp-install.sh"
-sh "$PREFIX/tmp/omp-install.sh"
-omp --version
+TAG=$(curl -fsSL "https://api.github.com/repos/SklUpp/omp-termux/releases?per_page=20" \
+  | sed -n 's/.*"tag_name":[[:space:]]*"\([^"]*-termux-ex[^"]*\)".*/\1/p' | head -n1)
+curl -fLO "https://github.com/SklUpp/omp-termux/releases/download/$TAG/omp-termux.deb"
+curl -fLO "https://github.com/SklUpp/omp-termux/releases/download/$TAG/omp-termux.deb.sha256"
+sha256sum -c omp-termux.deb.sha256
+pkg install -y ./omp-termux.deb
+omp
+```
+**Tarball installer (custom `$PREFIX` or scripted upgrade with rollback):**
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/SklUpp/omp-termux/main/install.sh | sh
 ```
 
-In a terminal, the installer asks separately about each choice that is not already set.
-Without a terminal or an explicit choice, it selects the extended release and skips Chromium.
-Use `-ex` for extended and `--browser` for Chromium. See [setup.md](android/docs/setup.md) for all options and recovery.
-The Chromium choice installs `x11-repo` and updates Chromium and `libc++` through Termux packages.
-`libc++` is a shared library. Its update can affect other Termux programs.
+- Requires Android `aarch64` in Termux (API 24 binary floor; `pidfd` signaling targets API 34+). No root, no `proot`, no `glibc`.
+- Optional browser tool (external Termux:X11 Chromium, not bundled):
+  `pkg install -y x11-repo libc++ && pkg install -y chromium`
+- Optional Android clipboard & notifications: `pkg install -y termux-api`
 
-## Documentation
+## Docs
 
-- [Setup](android/docs/setup.md) and [verification](android/docs/verification.md).
-- [Port architecture](android/docs/port-architecture.md), [port changes](android/docs/port-changes.md), and [CI](android/docs/ci-cd.md).
-
-## License
-
-MIT. See [LICENSE](LICENSE) and [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt).
+- [android/README.md](android/README.md) — support status and capability matrix
+- [android/docs/setup.md](android/docs/setup.md) — install, upgrade, uninstall, recovery, browser prerequisite
+- [android/docs/port-architecture.md](android/docs/port-architecture.md) — Bionic runtime, split layout, IPC, ABI floors
+- [android/docs/ci-cd.md](android/docs/ci-cd.md) — upstream sync, patch queue, CI/release pipeline
+- [android/docs/verification.md](android/docs/verification.md) — CI, local, and device gates
+- [android/docs/port-changes.md](android/docs/port-changes.md) — maintained Android patch queue

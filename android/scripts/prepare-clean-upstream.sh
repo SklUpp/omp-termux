@@ -32,7 +32,7 @@ cleanup() {
 trap cleanup EXIT
 
 git remote add official "$UPSTREAM_URL" 2>/dev/null || git remote set-url official "$UPSTREAM_URL"
-git fetch --no-tags official main
+git fetch --no-tags --filter=blob:none official main || git fetch --no-tags official main
 if ! git cat-file -e "$upstream_commit^{commit}" 2>/dev/null; then
 	echo "error: recorded upstream commit is not reachable: $upstream_commit" >&2
 	exit 1

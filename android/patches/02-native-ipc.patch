@@ -1,5 +1,5 @@
 diff --git a/crates/natives/src/ipc/endpoint.rs b/crates/natives/src/ipc/endpoint.rs
-index 2f9b06c..81a8446 100644
+index 2f9b06cd..81a84461 100644
 --- a/crates/natives/src/ipc/endpoint.rs
 +++ b/crates/natives/src/ipc/endpoint.rs
 @@ -32,19 +32,80 @@ pub fn hash16(bytes: &[u8]) -> String {
@@ -217,7 +217,7 @@ index 2f9b06c..81a8446 100644
  
  	#[test]
 diff --git a/crates/natives/src/ipc/mod.rs b/crates/natives/src/ipc/mod.rs
-index 0cdd57e..f10b684 100644
+index 0cdd57e9..f10b684a 100644
 --- a/crates/natives/src/ipc/mod.rs
 +++ b/crates/natives/src/ipc/mod.rs
 @@ -48,6 +48,7 @@ const DEFAULT_MAX_FRAME_BYTES: u32 = 64 * 1024 * 1024;
@@ -259,7 +259,7 @@ index 0cdd57e..f10b684 100644
  }
  
 diff --git a/crates/natives/src/ipc/unix.rs b/crates/natives/src/ipc/unix.rs
-index 332b982..3703f89 100644
+index 332b982e..3703f894 100644
 --- a/crates/natives/src/ipc/unix.rs
 +++ b/crates/natives/src/ipc/unix.rs
 @@ -276,7 +276,25 @@ fn prepare_parent(path: &Path) -> Result<(), IpcError> {
@@ -584,10 +584,10 @@ index 332b982..3703f89 100644
 +	}
 +}
 diff --git a/packages/natives/native/index.js b/packages/natives/native/index.js
-index e1421ce..8fc6e5f 100644
+index 2a5cd3f9..ac48dbf5 100644
 --- a/packages/natives/native/index.js
 +++ b/packages/natives/native/index.js
-@@ -23,8 +23,12 @@ import { adaptDesktopSession } from "./desktop-adapter.js";
+@@ -22,8 +22,12 @@ import { adaptDesktopSession } from "./desktop-adapter.js";
  const nativeBindings = loadNative();
  // --- generated native exports (do not edit) ---
  // classes
@@ -602,7 +602,7 @@ index e1421ce..8fc6e5f 100644
  export const DesktopSession = adaptDesktopSession(nativeBindings.DesktopSession);
  export const DiffStream = nativeBindings.DiffStream ?? missingNativeClass("DiffStream");
  export const DirectoryWatcher = nativeBindings.DirectoryWatcher ?? missingNativeClass("DirectoryWatcher");
-@@ -36,7 +40,9 @@ export const HighlightStream = nativeBindings.HighlightStream ?? missingNativeCl
+@@ -35,7 +39,9 @@ export const HighlightStream = nativeBindings.HighlightStream ?? missingNativeCl
  export const IpcConnection = nativeBindings.IpcConnection ?? missingNativeClass("IpcConnection");
  export const IpcServer = nativeBindings.IpcServer ?? missingNativeClass("IpcServer");
  export const LineMatcher = nativeBindings.LineMatcher ?? missingNativeClass("LineMatcher");
@@ -612,8 +612,8 @@ index e1421ce..8fc6e5f 100644
 +	: (nativeBindings.LiveWebRtcPeer ?? missingNativeClass("LiveWebRtcPeer"));
  export const MacAppearanceObserver = nativeBindings.MacAppearanceObserver ?? missingNativeClass("MacAppearanceObserver");
  export const MacOSFrontApp = nativeBindings.MacOSFrontApp ?? missingNativeClass("MacOSFrontApp");
- export const NativeOAuthCallback = nativeBindings.NativeOAuthCallback ?? missingNativeClass("NativeOAuthCallback");
-@@ -69,7 +75,9 @@ export const astGrep = nativeBindings.astGrep ?? missingNativeExport("astGrep");
+ export const MessageCounter = nativeBindings.MessageCounter ?? missingNativeClass("MessageCounter");
+@@ -71,7 +77,9 @@ export const astGrep = nativeBindings.astGrep ?? missingNativeExport("astGrep");
  export const astMatch = nativeBindings.astMatch ?? missingNativeExport("astMatch");
  export const blockRangeAt = nativeBindings.blockRangeAt ?? missingNativeExport("blockRangeAt");
  export const closeDesktopEventTaps = nativeBindings.closeDesktopEventTaps ?? missingNativeExport("closeDesktopEventTaps");
@@ -624,7 +624,7 @@ index e1421ce..8fc6e5f 100644
  export const cosineSimilarityPairs = nativeBindings.cosineSimilarityPairs ?? missingNativeExport("cosineSimilarityPairs");
  export const countTokens = nativeBindings.countTokens ?? missingNativeExport("countTokens");
  export const decodeSixelToPng = nativeBindings.decodeSixelToPng ?? missingNativeExport("decodeSixelToPng");
-@@ -145,7 +153,9 @@ export const pdfToMarkdown = nativeBindings.pdfToMarkdown ?? missingNativeExport
+@@ -148,7 +156,9 @@ export const pdfToMarkdown = nativeBindings.pdfToMarkdown ?? missingNativeExport
  export const processInfo = nativeBindings.processInfo ?? missingNativeExport("processInfo");
  export const processOutputFiles = nativeBindings.processOutputFiles ?? missingNativeExport("processOutputFiles");
  export const rasterizeSvg = nativeBindings.rasterizeSvg ?? missingNativeExport("rasterizeSvg");
@@ -636,10 +636,10 @@ index e1421ce..8fc6e5f 100644
  export const reapChild = nativeBindings.reapChild ?? missingNativeExport("reapChild");
  export const renderHtml = nativeBindings.renderHtml ?? missingNativeExport("renderHtml");
 diff --git a/packages/natives/native/loader-state.js b/packages/natives/native/loader-state.js
-index c24cff6..f06b595 100644
+index 970da176..1a143fdf 100644
 --- a/packages/natives/native/loader-state.js
 +++ b/packages/natives/native/loader-state.js
-@@ -38,6 +38,7 @@ const SUPPORTED_PLATFORMS = [
+@@ -37,6 +37,7 @@ const SUPPORTED_PLATFORMS = [
  	"darwin-arm64",
  	"win32-x64",
  	"win32-arm64",
@@ -648,7 +648,7 @@ index c24cff6..f06b595 100644
  
  /**
 diff --git a/packages/natives/scripts/gen-enums.ts b/packages/natives/scripts/gen-enums.ts
-index bb1750b..9b6af51 100644
+index bb1750bb..9b6af512 100644
 --- a/packages/natives/scripts/gen-enums.ts
 +++ b/packages/natives/scripts/gen-enums.ts
 @@ -16,9 +16,7 @@
@@ -737,11 +737,11 @@ index bb1750b..9b6af51 100644
  	const existing = await Bun.file(jsPath).text();
  	const generatedBlock = buildGeneratedBlock(dts);
 diff --git a/packages/natives/test/ipc.test.ts b/packages/natives/test/ipc.test.ts
-index a1919c5..ff2696d 100644
+index d8de2f5c..074799d3 100644
 --- a/packages/natives/test/ipc.test.ts
 +++ b/packages/natives/test/ipc.test.ts
-@@ -223,7 +223,15 @@ describe("native IPC", () => {
- 		const dir = path.join(await tempDir(), "d".repeat(120));
+@@ -155,7 +155,15 @@ describe("native IPC", () => {
+ 		const dir = path.join(tempDir("pi-ipc-"), "d".repeat(120));
  		const name = `long-${process.pid}`;
  		const endpoint = ipcEndpoint(dir, name);
 -		expect(endpoint).toMatch(new RegExp(`^/tmp/omp-${process.getuid!()}/[0-9a-f]{16}\\.sock$`));
@@ -756,8 +756,8 @@ index a1919c5..ff2696d 100644
 +		expect(endpoint).toMatch(/[0-9a-f]{16}\.sock$/);
  		expect(ipcEndpoint(dir, name)).toBe(endpoint);
  		expect(Buffer.byteLength(endpoint)).toBeLessThan(104);
- 		await listen(endpoint, { framing: "lines" }, connection => {
-@@ -239,6 +247,51 @@ describe("native IPC", () => {
+ 		await listen(endpoint, LINES, connection => connection.start(line => connection.send(line.toUpperCase()), noop));
+@@ -166,6 +174,51 @@ describe("native IPC", () => {
  		expect(seen.events).toEqual(["RELOCATED"]);
  	});
  
@@ -807,5 +807,5 @@ index a1919c5..ff2696d 100644
 +	});
 +
  	test("small and large frames arrive in send order, within and across tasks", async () => {
- 		// Small frames coalesce until the end of the task while large ones may
- 		// be written immediately; a 4 MiB frame also overflows the socket
+ 		// Small frames coalesce until the end of the task while large ones may be written immediately; a
+ 		// 4 MiB frame also overflows the socket buffer so later frames queue behind its unwritten tail.

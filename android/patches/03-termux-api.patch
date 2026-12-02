@@ -1,8 +1,8 @@
 diff --git a/packages/coding-agent/src/cli/update-cli.ts b/packages/coding-agent/src/cli/update-cli.ts
-index 2b86955..0d3befc 100644
+index 9a25f4ad..8196c8e8 100644
 --- a/packages/coding-agent/src/cli/update-cli.ts
 +++ b/packages/coding-agent/src/cli/update-cli.ts
-@@ -2287,6 +2287,54 @@ async function runManagedUpdate(
+@@ -2284,6 +2284,54 @@ async function runManagedUpdate(
  	return { kind: "installed", version: installed };
  }
  
@@ -57,7 +57,7 @@ index 2b86955..0d3befc 100644
  /**
   * Run the update command.
   *
-@@ -2299,6 +2347,10 @@ async function runManagedUpdate(
+@@ -2296,6 +2344,10 @@ async function runManagedUpdate(
   * fails, or when another update holds the install lock.
   */
  export async function runUpdateCommand(opts: UpdateOptions): Promise<UpdateOutcome> {
@@ -69,10 +69,10 @@ index 2b86955..0d3befc 100644
  	const manager = ompPath ? await managedInstallName(ompPath) : undefined;
  	if (manager) {
 diff --git a/packages/coding-agent/src/main.ts b/packages/coding-agent/src/main.ts
-index fa9c4d9..d13f8c4 100644
+index 9d2e1df8..44205282 100644
 --- a/packages/coding-agent/src/main.ts
 +++ b/packages/coding-agent/src/main.ts
-@@ -296,6 +296,12 @@ async function checkForNewVersion(currentVersion: string): Promise<string | unde
+@@ -291,6 +291,12 @@ async function checkForNewVersion(currentVersion: string): Promise<string | unde
  	if (!cfgStartupCheckUpdate.get(settings) && !cfgUpdateAuto.get(settings)) {
  		return;
  	}
@@ -83,13 +83,13 @@ index fa9c4d9..d13f8c4 100644
 +		return;
 +	}
  	try {
- 		// Checkouts update through git and a manager (Tern) updates its omp itself:
- 		// "run omp update" would be wrong advice for both.
+ 		// Checkouts update through git and a manager (Tern) updates its own omp.
+ 		if (isSourceCheckout() || (await managedInstallName(process.execPath))) return;
 diff --git a/packages/coding-agent/src/modes/controllers/command-controller.ts b/packages/coding-agent/src/modes/controllers/command-controller.ts
-index eca841c..5d27eb3 100644
+index 30615644..63eeba97 100644
 --- a/packages/coding-agent/src/modes/controllers/command-controller.ts
 +++ b/packages/coding-agent/src/modes/controllers/command-controller.ts
-@@ -485,12 +485,15 @@ export class CommandController {
+@@ -487,12 +487,15 @@ export class CommandController {
  				this.ctx.showError("Advisor has no history yet.");
  				return;
  			}
@@ -111,7 +111,7 @@ index eca841c..5d27eb3 100644
  	}
  
 diff --git a/packages/coding-agent/src/modes/controllers/event-controller.ts b/packages/coding-agent/src/modes/controllers/event-controller.ts
-index 4aadff1..2325d28 100644
+index 57bb35ce..86b4b45e 100644
 --- a/packages/coding-agent/src/modes/controllers/event-controller.ts
 +++ b/packages/coding-agent/src/modes/controllers/event-controller.ts
 @@ -49,6 +49,7 @@ import type { NotificationRule } from "../../session/transcript/ttsr-notificatio
@@ -122,7 +122,7 @@ index 4aadff1..2325d28 100644
  import { cfgSpeechEnabled, cfgSpeechMode } from "../../tts/settings";
  import { SpeechEnhancer } from "../../tts/speech-enhancer";
  import { vocalizer } from "../../tts/vocalizer";
-@@ -3001,6 +3002,11 @@ export class EventController {
+@@ -3049,6 +3050,11 @@ export class EventController {
  			type: "error",
  			actions: "focus",
  		});
@@ -134,7 +134,7 @@ index 4aadff1..2325d28 100644
  	}
  
  	sendCompletionNotification(event: Extract<AgentSessionEvent, { type: "agent_end" }>): void {
-@@ -3026,5 +3032,8 @@ export class EventController {
+@@ -3074,5 +3080,8 @@ export class EventController {
  			type: "completion",
  			actions: "focus",
  		});
@@ -144,10 +144,10 @@ index 4aadff1..2325d28 100644
  	}
  }
 diff --git a/packages/coding-agent/src/modes/controllers/input-controller.ts b/packages/coding-agent/src/modes/controllers/input-controller.ts
-index bf37462..cf01071 100644
+index c4721d30..a7527f09 100644
 --- a/packages/coding-agent/src/modes/controllers/input-controller.ts
 +++ b/packages/coding-agent/src/modes/controllers/input-controller.ts
-@@ -3151,14 +3151,14 @@ export class InputController {
+@@ -3276,14 +3276,14 @@ export class InputController {
  			this.ctx.showStatus("Nothing to copy");
  			return;
  		}
@@ -155,7 +155,7 @@ index bf37462..cf01071 100644
 -			copyToClipboard(text);
 -			const sanitized = sanitizeText(text);
 -			const preview = sanitized.length > 30 ? `${sanitized.slice(0, 30)}...` : sanitized;
--			this.ctx.showStatus(`Copied line: ${preview}`);
+-			this.ctx.showStatus(`${label}: ${preview}`);
 -		} catch {
 -			this.ctx.showWarning("Failed to copy to clipboard");
 -		}
@@ -164,38 +164,17 @@ index bf37462..cf01071 100644
 +		// `copyToClipboard` settles asynchronously; report the outcome instead of
 +		// claiming success before the clipboard backend has run.
 +		copyToClipboard(text).then(
-+			() => this.ctx.showStatus(`Copied line: ${preview}`),
-+			() => this.ctx.showWarning("Failed to copy to clipboard"),
-+		);
- 	}
- 
- 	/** Copy current prompt text to system clipboard. */
-@@ -3168,14 +3168,12 @@ export class InputController {
- 			this.ctx.showStatus("Nothing to copy");
- 			return;
- 		}
--		try {
--			copyToClipboard(text);
--			const sanitized = sanitizeText(text);
--			const preview = sanitized.length > 30 ? `${sanitized.slice(0, 30)}...` : sanitized;
--			this.ctx.showStatus(`Copied: ${preview}`);
--		} catch {
--			this.ctx.showWarning("Failed to copy to clipboard");
--		}
-+		const sanitized = sanitizeText(text);
-+		const preview = sanitized.length > 30 ? `${sanitized.slice(0, 30)}...` : sanitized;
-+		copyToClipboard(text).then(
-+			() => this.ctx.showStatus(`Copied: ${preview}`),
++			() => this.ctx.showStatus(`${label}: ${preview}`),
 +			() => this.ctx.showWarning("Failed to copy to clipboard"),
 +		);
  	}
  
  	cycleThinkingLevel(): void {
 diff --git a/packages/coding-agent/src/modes/controllers/selector-controller.ts b/packages/coding-agent/src/modes/controllers/selector-controller.ts
-index 09c4959..6ed4538 100644
+index 6752989e..8eb8b668 100644
 --- a/packages/coding-agent/src/modes/controllers/selector-controller.ts
 +++ b/packages/coding-agent/src/modes/controllers/selector-controller.ts
-@@ -1730,8 +1730,10 @@ export class SelectorController {
+@@ -1785,8 +1785,10 @@ export class SelectorController {
  									this.ctx.showStatus("Nothing to copy in that item");
  									return;
  								}
@@ -209,7 +188,7 @@ index 09c4959..6ed4538 100644
  							onOpen: (href, label) => {
  								done();
 diff --git a/packages/coding-agent/src/modes/controllers/todo-command-controller.ts b/packages/coding-agent/src/modes/controllers/todo-command-controller.ts
-index ff063dc..7c4e040 100644
+index ff063dc5..7c4e0404 100644
 --- a/packages/coding-agent/src/modes/controllers/todo-command-controller.ts
 +++ b/packages/coding-agent/src/modes/controllers/todo-command-controller.ts
 @@ -134,12 +134,10 @@ export class TodoCommandController {
@@ -230,12 +209,12 @@ index ff063dc..7c4e040 100644
  
  	#resolveTodoPath(rest: string): string {
 diff --git a/packages/coding-agent/src/slash-commands/builtin-collaboration.ts b/packages/coding-agent/src/slash-commands/builtin-collaboration.ts
-index b21ba4d..6e73772 100644
+index 574c856a..9a78aa9e 100644
 --- a/packages/coding-agent/src/slash-commands/builtin-collaboration.ts
 +++ b/packages/coding-agent/src/slash-commands/builtin-collaboration.ts
-@@ -602,6 +602,17 @@ export const BUILTIN_COLLABORATION_SLASH_COMMANDS: ReadonlyArray<SlashCommandSpe
- 		allowArgs: true,
+@@ -509,6 +509,17 @@ export const BUILTIN_COLLABORATION_SLASH_COMMANDS: ReadonlyArray<SlashCommandSpe
  		handleTui: async (command, runtime) => {
+ 			const { ctx } = runtime;
  			const arg = command.args.trim().toLowerCase();
 +			const copy = async (text: string): Promise<boolean> => {
 +				try {
@@ -250,60 +229,33 @@ index b21ba4d..6e73772 100644
 +			};
  			if (!arg) {
  				clearSubmittedText(runtime);
- 				await runtime.ctx.showCopySelector();
-@@ -614,7 +625,10 @@ export const BUILTIN_COLLABORATION_SLASH_COMMANDS: ReadonlyArray<SlashCommandSpe
- 					clearSubmittedText(runtime);
- 					return;
- 				}
--				await copyToClipboard(block.code);
-+				if (!(await copy(block.code))) {
-+					clearSubmittedText(runtime);
-+					return;
-+				}
- 				runtime.ctx.showStatus("Copied code block to clipboard");
- 				clearSubmittedText(runtime);
- 				return;
-@@ -626,7 +640,10 @@ export const BUILTIN_COLLABORATION_SLASH_COMMANDS: ReadonlyArray<SlashCommandSpe
- 					clearSubmittedText(runtime);
- 					return;
- 				}
--				await copyToClipboard(lastCommand.code);
-+				if (!(await copy(lastCommand.code))) {
-+					clearSubmittedText(runtime);
-+					return;
-+				}
- 				runtime.ctx.showStatus(`Copied ${lastCommand.kind === "bash" ? "bash command" : "eval code"} to clipboard`);
- 				clearSubmittedText(runtime);
- 				return;
-@@ -638,7 +655,10 @@ export const BUILTIN_COLLABORATION_SLASH_COMMANDS: ReadonlyArray<SlashCommandSpe
- 					clearSubmittedText(runtime);
- 					return;
- 				}
--				await copyToClipboard(link.href);
-+				if (!(await copy(link.href))) {
-+					clearSubmittedText(runtime);
-+					return;
-+				}
- 				runtime.ctx.showStatus("Copied link to clipboard");
- 				clearSubmittedText(runtime);
- 				return;
-@@ -647,7 +667,10 @@ export const BUILTIN_COLLABORATION_SLASH_COMMANDS: ReadonlyArray<SlashCommandSpe
+ 				await ctx.showCopySelector();
+@@ -518,12 +529,18 @@ export const BUILTIN_COLLABORATION_SLASH_COMMANDS: ReadonlyArray<SlashCommandSpe
  				// Created first, so the copied path is one to cd into or drop files in.
- 				const localRoot = runtime.ctx.session.localRoot;
+ 				const localRoot = ctx.session.localRoot;
  				await fs.mkdir(localRoot, { recursive: true });
 -				await copyToClipboard(localRoot);
 +				if (!(await copy(localRoot))) {
 +					clearSubmittedText(runtime);
 +					return;
 +				}
- 				runtime.ctx.showStatus(`Copied ${shortenPath(localRoot)} to clipboard`);
- 				clearSubmittedText(runtime);
- 				return;
+ 				ctx.showStatus(`Copied ${shortenPath(localRoot)} to clipboard`);
+ 			} else {
+ 				const target = copyTarget(arg, ctx);
+ 				if (typeof target === "object") {
+-					await copyToClipboard(target.text);
++					if (!(await copy(target.text))) {
++						clearSubmittedText(runtime);
++						return;
++					}
+ 					ctx.showStatus(target.status);
+ 				} else ctx.showStatus(target ?? "Usage: /copy [code|cmd|link|local]");
+ 			}
 diff --git a/packages/coding-agent/src/tools/ask.ts b/packages/coding-agent/src/tools/ask.ts
-index f7af99a..0549112 100644
+index 9645bda6..32084ade 100644
 --- a/packages/coding-agent/src/tools/ask.ts
 +++ b/packages/coding-agent/src/tools/ask.ts
-@@ -47,6 +47,12 @@ import askSplitRadioGroupsTemplate from "../prompts/tools/ask-split-radio-groups
+@@ -58,6 +58,12 @@ import askBooldeckInvalidTemplate from "../prompts/tools/ask-booldeck-invalid.md
  import { renderAttachmentSourceNotice } from "../session/attachment-source-notice";
  import { cfgSpeechEnabled } from "../tts/settings";
  import { vocalizer } from "../tts/vocalizer";
@@ -316,7 +268,7 @@ index f7af99a..0549112 100644
  import { describeAttachedImagesForTextModel, shouldDescribeImagesForTextModel } from "../utils/image-vision-fallback";
  import type { ToolSession } from ".";
  import { ToolAbortError } from "./tool-errors";
-@@ -440,8 +446,12 @@ export class AskTool implements AgentTool<typeof askSchema, AskToolDetails> {
+@@ -510,8 +516,12 @@ export class AskTool implements AgentTool<typeof askSchema, AskToolDetails> {
  		return (session.canPromptUser ?? session.hasUI) || session.advertiseHeadlessAsk ? new AskTool(session) : null;
  	}
  
@@ -331,7 +283,7 @@ index f7af99a..0549112 100644
  		if (!this.session.hasUI) return;
  		const method = cfgAskNotify.get(this.session.settings);
  		if (method === "off") return;
-@@ -452,6 +462,10 @@ export class AskTool implements AgentTool<typeof askSchema, AskToolDetails> {
+@@ -522,6 +532,10 @@ export class AskTool implements AgentTool<typeof askSchema, AskToolDetails> {
  			urgency: "normal",
  			actions: "focus",
  		});
@@ -342,7 +294,7 @@ index f7af99a..0549112 100644
  	}
  
  	async #answerImageBlocks(
-@@ -570,65 +584,81 @@ export class AskTool implements AgentTool<typeof askSchema, AskToolDetails> {
+@@ -648,67 +662,83 @@ export class AskTool implements AgentTool<typeof askSchema, AskToolDetails> {
  			throw new ToolAbortError("Ask tool was cancelled by the user");
  		};
  
@@ -353,7 +305,9 @@ index f7af99a..0549112 100644
 -		// mode — it's the assistant addressing the user — gated only by speech.enabled
 -		// (the vocalizer re-checks the setting and no-ops when disabled).
 -		if (cfgSpeechEnabled.get(this.session.settings)) {
--			vocalizer.speak(named.map(field => questions.get(field) ?? field.name).join("\n"));
+-			vocalizer.speak(
+-				[...named.map(field => questions.get(field) ?? field.name), ...cards.map(cardQuestion)].join("\n"),
+-			);
 +		// Notify only after validation, so no card is posted for a request that
 +		// returns an error without ever waiting for input.
 +		const askAndroidCard = this.#sendAskNotification();
@@ -382,16 +336,36 @@ index f7af99a..0549112 100644
 -							given = partial;
 -						},
 -					}),
--				);
--			} else {
--				answered = await askFieldByField(extensionUi, form, timeout, dialogSignal);
 +			// Speak the questions aloud before surfacing them. Ask vocalizes in every
 +			// mode — it's the assistant addressing the user — gated only by speech.enabled
 +			// (the vocalizer re-checks the setting and no-ops when disabled).
 +			if (cfgSpeechEnabled.get(this.session.settings)) {
-+				vocalizer.speak(named.map(field => questions.get(field) ?? field.name).join("\n"));
-+			}
-+
++				vocalizer.speak(
++					[...named.map(field => questions.get(field) ?? field.name), ...cards.map(cardQuestion)].join("\n"),
+ 				);
+-			} else {
+-				answered = await askFieldByField(extensionUi, form, timeout, dialogSignal);
+ 			}
+-		} catch (error) {
+-			if (error instanceof Error && error.name === "AbortError") throw abortError();
+-			throw error;
+-		}
+-		if (!answered) return cancelAsk();
+-		// A timeout submits what the form holds; with a required field still empty that is no answer, not data.
+-		if (answered.timedOut && named.some(field => fieldError(field, answered.data[field.name!]) !== undefined)) {
+-			return {
+-				content: [{ type: "text", text: ASK_TIMED_OUT_UNANSWERED }],
+-				details: { answers: [], timedOut: true },
+-			};
+-		}
+ 
+-		const notes = answered.notes?.length ? answered.notes : undefined;
+-		// Each note numbers its markers from 1; shift them so `[Image #N]` indexes all result images.
+-		const answerImages: ImageContent[] = [];
+-		const resultNotes: OptionNote[] = [];
+-		for (const { images, ...note } of notes ?? []) {
+-			resultNotes.push({ ...note, text: shiftImageMarkers(note.text, answerImages.length, images?.length ?? 0) });
+-			if (images) answerImages.push(...images);
 +			let answered: { data: HtmlFormData; notes?: OptionNote[]; timedOut?: boolean } | undefined;
 +			try {
 +				if (extensionUi.formDialog) {
@@ -420,27 +394,8 @@ index f7af99a..0549112 100644
 +					content: [{ type: "text", text: ASK_TIMED_OUT_UNANSWERED }],
 +					details: { answers: [], timedOut: true },
 +				};
- 			}
--		} catch (error) {
--			if (error instanceof Error && error.name === "AbortError") throw abortError();
--			throw error;
--		}
--		if (!answered) return cancelAsk();
--		// A timeout submits what the form holds; with a required field still empty that is no answer, not data.
--		if (answered.timedOut && named.some(field => fieldError(field, answered.data[field.name!]) !== undefined)) {
--			return {
--				content: [{ type: "text", text: ASK_TIMED_OUT_UNANSWERED }],
--				details: { answers: [], timedOut: true },
--			};
--		}
- 
--		const notes = answered.notes?.length ? answered.notes : undefined;
--		// Each note numbers its markers from 1; shift them so `[Image #N]` indexes all result images.
--		const answerImages: ImageContent[] = [];
--		const resultNotes: OptionNote[] = [];
--		for (const { images, ...note } of notes ?? []) {
--			resultNotes.push({ ...note, text: shiftImageMarkers(note.text, answerImages.length, images?.length ?? 0) });
--			if (images) answerImages.push(...images);
++			}
++
 +			const notes = answered.notes?.length ? answered.notes : undefined;
 +			// Each note numbers its markers from 1; shift them so `[Image #N]` indexes all result images.
 +			const answerImages: ImageContent[] = [];
@@ -479,10 +434,10 @@ index f7af99a..0549112 100644
  	}
  }
 diff --git a/packages/coding-agent/src/tools/browser/launch.ts b/packages/coding-agent/src/tools/browser/launch.ts
-index 7e246ab..4e62f4a 100644
+index 6ef5762e..e4409733 100644
 --- a/packages/coding-agent/src/tools/browser/launch.ts
 +++ b/packages/coding-agent/src/tools/browser/launch.ts
-@@ -367,8 +367,11 @@ async function loadBrowsers(): Promise<typeof BrowsersNs> {
+@@ -386,8 +386,11 @@ async function loadBrowsers(): Promise<typeof BrowsersNs> {
   * link clicks (#8673). Chrome for Testing uses a dedicated bundle id
   * (`com.google.chrome.for.testing`) that is never a user's default handler;
   * system Chrome is used on macOS only when Chrome for Testing cannot be
@@ -496,7 +451,7 @@ index 7e246ab..4e62f4a 100644
   * cached under ~/.omp/puppeteer (getPuppeteerDir). Returns undefined when
   * platform detection fails (puppeteer default resolution takes over).
   * Exported so real-browser tests can probe launchability and skip on hosts
-@@ -377,7 +380,31 @@ async function loadBrowsers(): Promise<typeof BrowsersNs> {
+@@ -396,7 +399,31 @@ async function loadBrowsers(): Promise<typeof BrowsersNs> {
  let chromiumExecutablePromise: Promise<string | undefined> | undefined;
  export async function ensureChromiumExecutable(): Promise<string | undefined> {
  	const envPath = process.env.PUPPETEER_EXECUTABLE_PATH;
@@ -529,7 +484,7 @@ index 7e246ab..4e62f4a 100644
  	// macOS: never route a background daemon through the user's GUI Chrome
  	// bundle; prefer the isolated Chrome for Testing binary instead (#8673).
  	const preferManagedChromium = process.platform === "darwin";
-@@ -519,14 +546,16 @@ function isExecutableFile(p: string): boolean {
+@@ -538,14 +565,16 @@ function isExecutableFile(p: string): boolean {
  async function isChromiumExecutable(p: string): Promise<boolean> {
  	if (!isExecutableFile(p)) return false;
  	// The version probe below launches the candidate. It exists to reject
@@ -554,7 +509,7 @@ index 7e246ab..4e62f4a 100644
  	try {
  		const probeTimeoutMs = 3000;
  		const proc = Bun.spawn([p, "--version"], {
-@@ -666,6 +695,25 @@ function systemChromiumCandidates(
+@@ -685,6 +714,25 @@ function systemChromiumCandidates(
  			);
  			break;
  		}
@@ -580,9 +535,9 @@ index 7e246ab..4e62f4a 100644
  		case "win32": {
  			const programFiles = process.env.ProgramFiles ?? "C:\\Program Files";
  			const programFilesX86 = process.env["ProgramFiles(x86)"] ?? "C:\\Program Files (x86)";
-diff --git b/packages/coding-agent/src/utils/android-helpers.ts b/packages/coding-agent/src/utils/android-helpers.ts
+diff --git a/packages/coding-agent/src/utils/android-helpers.ts b/packages/coding-agent/src/utils/android-helpers.ts
 new file mode 100644
-index 0000000..f8636bf
+index 00000000..f8636bf0
 --- /dev/null
 +++ b/packages/coding-agent/src/utils/android-helpers.ts
 @@ -0,0 +1,172 @@
@@ -758,73 +713,9 @@ index 0000000..f8636bf
 +	}
 +	return { ok: false, error: "OOM adjust not available or denied" };
 +}
-diff --git a/packages/coding-agent/src/utils/clipboard.ts b/packages/coding-agent/src/utils/clipboard.ts
-index 253153d..3bd393e 100644
---- a/packages/coding-agent/src/utils/clipboard.ts
-+++ b/packages/coding-agent/src/utils/clipboard.ts
-@@ -134,12 +134,17 @@ export async function copyToClipboard(
- 	text: string,
- 	options?: { terminalOnly?: boolean; passthrough?: boolean },
- ): Promise<void> {
-+	let delivered = false;
- 	if (process.stdout.isTTY) {
- 		const osc = `\x1b]52;c;${Buffer.from(text).toString("base64")}\x07`;
- 		const driver = options?.passthrough ? activeTerminalDriver() : null;
- 		const wrapped = driver?.passthrough(osc) ?? osc;
- 		// tmux may accept OSC 52 into its paste buffer even when passthrough is disabled.
--		writeTerminalSequence(wrapped !== osc && driver?.capabilities.multiplexer === "tmux" ? osc + wrapped : wrapped);
-+		// A worker thread and a closed stdout cannot deliver the sequence, so only a
-+		// real write counts as a successful copy.
-+		delivered = writeTerminalSequence(
-+			wrapped !== osc && driver?.capabilities.multiplexer === "tmux" ? osc + wrapped : wrapped,
-+		);
- 	}
- 
- 	// A selection made over SSH belongs to the client, never to a desktop on the server.
-@@ -160,9 +165,13 @@ export async function copyToClipboard(
- 		if (process.env.TERMUX_VERSION) {
- 			try {
- 				await spawnCapture(["termux-clipboard-set"], { input: text, timeoutMs: 5000 });
-+				delivered = true;
- 				return;
--			} catch {
--				// Fall through to native
-+			} catch (error) {
-+				logger.warn("clipboard: termux-clipboard-set failed; trying native bridge", {
-+					error: String(error),
-+				});
-+				// Fall through to native.
- 			}
- 		}
- 		// macOS: prefer `pbcopy` over the in-process AppKit write, mirroring the
-@@ -188,15 +197,21 @@ export async function copyToClipboard(
- 					timeoutMs: 5000,
- 					env: { ...process.env, LANG: "en_US.UTF-8", LC_ALL: "en_US.UTF-8" },
- 				});
-+				delivered = true;
- 				return;
--			} catch {
-+			} catch (error) {
-+				logger.warn("clipboard: pbcopy failed; trying native bridge", { error: String(error) });
- 				// Fall through to native.
- 			}
- 		}
- 
- 		await nativeCopyToClipboard(text);
--	} catch {
--		// Ignore — clipboard copy is best-effort
-+		delivered = true;
-+	} catch (error) {
-+		if (!delivered) {
-+			throw error instanceof Error ? error : new Error(`clipboard copy failed: ${String(error)}`);
-+		}
-+		logger.warn("clipboard: copy failed after OSC 52 was emitted", { error: String(error) });
- 	} finally {
- 		releaseWrite?.();
- 	}
-diff --git b/packages/coding-agent/test/android-helpers.test.ts b/packages/coding-agent/test/android-helpers.test.ts
+diff --git a/packages/coding-agent/test/android-helpers.test.ts b/packages/coding-agent/test/android-helpers.test.ts
 new file mode 100644
-index 0000000..143a092
+index 00000000..143a0925
 --- /dev/null
 +++ b/packages/coding-agent/test/android-helpers.test.ts
 @@ -0,0 +1,147 @@
@@ -976,7 +867,7 @@ index 0000000..143a092
 +	});
 +});
 diff --git a/packages/coding-agent/test/cli/update-cli.test.ts b/packages/coding-agent/test/cli/update-cli.test.ts
-index 8985a0b..a1e4fd1 100644
+index 29eeb61f..3bd4a19f 100644
 --- a/packages/coding-agent/test/cli/update-cli.test.ts
 +++ b/packages/coding-agent/test/cli/update-cli.test.ts
 @@ -1,11 +1,16 @@
@@ -997,27 +888,24 @@ index 8985a0b..a1e4fd1 100644
 +} from "../../src/cli/update-cli";
  import { cfgUpdateChannel } from "../../src/modes/settings";
  import { AgentStorage } from "../../src/session/agent-storage";
- import { beginSettingsTest, restoreSettingsTestState, type SettingsTestState } from "../helpers/settings-test-state";
-@@ -18,12 +23,18 @@ type FetchInit = RequestInit | BunFetchRequestInit;
+ import { asGlobalFetch } from "../helpers/fetch-mock";
+@@ -42,9 +47,15 @@ afterEach(() => {
  describe("runUpdateCommand version source", () => {
  	const dirs: string[] = [];
  	let settingsState: SettingsTestState | undefined;
 +	const platformDescriptor = Object.getOwnPropertyDescriptor(process, "platform");
 +	const platformOverride = process.env.OMP_PLATFORM;
  
- 	// `runUpdateCommand` initializes the global Settings singleton from the
- 	// project and agent dirs; point both at a scratch dir so the host's config
- 	// is never read, and drop the singleton afterwards so later files get a
- 	// fresh `Settings.init()`.
+ 	// `runUpdateCommand` initializes the Settings singleton from project/agent dirs; keep the host config out.
  	beforeEach(async () => {
 +		// `runUpdateCommand` refuses on the Android port; these cases exercise the
 +		// desktop update path, so report a desktop host regardless of the runner.
 +		if (platformDescriptor) Object.defineProperty(process, "platform", { ...platformDescriptor, value: "linux" });
 +		delete process.env.OMP_PLATFORM;
  		settingsState = beginSettingsTest();
- 		const scratch = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), "omp-update-settings-")));
- 		dirs.push(scratch);
-@@ -32,6 +43,9 @@ describe("runUpdateCommand version source", () => {
+ 		const scratch = await makeDir("omp-update-settings-");
+ 		setProjectDir(scratch);
+@@ -52,6 +63,9 @@ describe("runUpdateCommand version source", () => {
  	});
  
  	afterEach(async () => {
@@ -1026,12 +914,11 @@ index 8985a0b..a1e4fd1 100644
 +		else process.env.OMP_PLATFORM = platformOverride;
  		AgentStorage.close();
  		restoreSettingsTestState(settingsState);
- 		settingsState = undefined;
-@@ -426,3 +440,53 @@ describe("getLatestRelease proxy errors", () => {
- 		expect(err?.message).toMatch(/https?:\/\//i);
+ 		await Promise.all(dirs.splice(0).map(dir => removeWithRetries(dir)));
+@@ -275,3 +289,52 @@ describe("getLatestRelease configured registry", () => {
+ 		);
  	});
  });
-+
 +describe("Termux/Android updates", () => {
 +	const savedOverride = process.env.OMP_PLATFORM;
 +
@@ -1082,7 +969,7 @@ index 8985a0b..a1e4fd1 100644
 +	});
 +});
 diff --git a/packages/coding-agent/test/fixtures/browser-executable-probe.ts b/packages/coding-agent/test/fixtures/browser-executable-probe.ts
-index 497d309..f215916 100644
+index 497d309c..f2159162 100644
 --- a/packages/coding-agent/test/fixtures/browser-executable-probe.ts
 +++ b/packages/coding-agent/test/fixtures/browser-executable-probe.ts
 @@ -9,7 +9,7 @@ import {
@@ -1095,7 +982,7 @@ index 497d309..f215916 100644
  	spyOn(os, "platform").mockReturnValue(platform);
  } else if (platform) {
 diff --git a/packages/coding-agent/test/fixtures/clipboard-worker-copy.ts b/packages/coding-agent/test/fixtures/clipboard-worker-copy.ts
-index 98ca39a..a2dc6d1 100644
+index 98ca39a8..a2dc6d1a 100644
 --- a/packages/coding-agent/test/fixtures/clipboard-worker-copy.ts
 +++ b/packages/coding-agent/test/fixtures/clipboard-worker-copy.ts
 @@ -7,19 +7,37 @@ import { copyToClipboard } from "@oh-my-pi/pi-coding-agent/utils/clipboard";
@@ -1139,9 +1026,9 @@ index 98ca39a..a2dc6d1 100644
 +		error: error instanceof Error ? error.message : String(error),
 +	});
 +}
-diff --git b/packages/coding-agent/test/generator-android.test.ts b/packages/coding-agent/test/generator-android.test.ts
+diff --git a/packages/coding-agent/test/generator-android.test.ts b/packages/coding-agent/test/generator-android.test.ts
 new file mode 100644
-index 0000000..b27275e
+index 00000000..b27275e2
 --- /dev/null
 +++ b/packages/coding-agent/test/generator-android.test.ts
 @@ -0,0 +1,209 @@
@@ -1355,11 +1242,11 @@ index 0000000..b27275e
 +	});
 +});
 diff --git a/packages/coding-agent/test/slash-commands/copy.test.ts b/packages/coding-agent/test/slash-commands/copy.test.ts
-index e5f75dc..76ed487 100644
+index d40ecd23..ea6115f9 100644
 --- a/packages/coding-agent/test/slash-commands/copy.test.ts
 +++ b/packages/coding-agent/test/slash-commands/copy.test.ts
-@@ -113,6 +113,17 @@ describe("/copy slash command", () => {
- 		expect(harness.showStatus).toHaveBeenCalledWith("No link to copy.");
+@@ -75,6 +75,17 @@ describe("/copy slash command", () => {
+ 		expect(h.showStatus).toHaveBeenCalledWith("No link to copy.");
  	});
  
 +	it("reports a rejected copy and still clears the submitted text", async () => {
@@ -1374,11 +1261,11 @@ index e5f75dc..76ed487 100644
 +	});
 +
  	it("creates and copies the session's local:// directory with /copy local", async () => {
- 		const copySpy = spyOn(clipboard, "copyToClipboard").mockResolvedValue(undefined);
  		using tempDir = TempDir.createSync("@pi-copy-local-");
-diff --git b/packages/coding-agent/test/termux-notifications.test.ts b/packages/coding-agent/test/termux-notifications.test.ts
+ 		const localRoot = path.join(tempDir.path(), "session", "local");
+diff --git a/packages/coding-agent/test/termux-notifications.test.ts b/packages/coding-agent/test/termux-notifications.test.ts
 new file mode 100644
-index 0000000..b56d3da
+index 00000000..b56d3dab
 --- /dev/null
 +++ b/packages/coding-agent/test/termux-notifications.test.ts
 @@ -0,0 +1,501 @@
@@ -1883,9 +1770,9 @@ index 0000000..b56d3da
 +		expect(calls).toEqual([["termux-notification-remove", statusId]]);
 +	});
 +});
-diff --git b/packages/coding-agent/test/tools/browser-android-chromium.test.ts b/packages/coding-agent/test/tools/browser-android-chromium.test.ts
+diff --git a/packages/coding-agent/test/tools/browser-android-chromium.test.ts b/packages/coding-agent/test/tools/browser-android-chromium.test.ts
 new file mode 100644
-index 0000000..7720ed1
+index 00000000..7720ed17
 --- /dev/null
 +++ b/packages/coding-agent/test/tools/browser-android-chromium.test.ts
 @@ -0,0 +1,151 @@
@@ -2041,10 +1928,10 @@ index 0000000..7720ed1
 +	});
 +});
 diff --git a/packages/coding-agent/test/utils/clipboard-osc52.test.ts b/packages/coding-agent/test/utils/clipboard-osc52.test.ts
-index 093e457..ca8904c 100644
+index b0a404e8..deeaaf8d 100644
 --- a/packages/coding-agent/test/utils/clipboard-osc52.test.ts
 +++ b/packages/coding-agent/test/utils/clipboard-osc52.test.ts
-@@ -63,6 +63,7 @@ describe("copyToClipboard OSC 52 routing", () => {
+@@ -74,6 +74,7 @@ describe("copyToClipboard OSC 52 routing", () => {
  		const worker = new Worker(new URL("../fixtures/clipboard-worker-copy.ts", import.meta.url).href, {
  			type: "module",
  		});
@@ -2052,7 +1939,7 @@ index 093e457..ca8904c 100644
  		const report = Promise.withResolvers<{ stdout: string[]; nativeCopies: string[] }>();
  		worker.addEventListener("message", event => report.resolve(event.data));
  		worker.addEventListener("error", event => report.reject(event.error ?? new Error(event.message)));
-@@ -74,4 +75,24 @@ describe("copyToClipboard OSC 52 routing", () => {
+@@ -85,4 +86,24 @@ describe("copyToClipboard OSC 52 routing", () => {
  			worker.terminate();
  		}
  	});
@@ -2078,18 +1965,19 @@ index 093e457..ca8904c 100644
 +	});
  });
 diff --git a/packages/coding-agent/test/utils/clipboard.test.ts b/packages/coding-agent/test/utils/clipboard.test.ts
-index 581c2bf..4a835ca 100644
+index 36edb6b5..8d2c6d55 100644
 --- a/packages/coding-agent/test/utils/clipboard.test.ts
 +++ b/packages/coding-agent/test/utils/clipboard.test.ts
 @@ -1,5 +1,6 @@
- import { afterEach, beforeEach, describe, expect, it, vi } from "bun:test";
+-import { describe, expect, it, vi } from "bun:test";
++import { afterEach, describe, expect, it, vi } from "bun:test";
  import {
 +	copyToClipboard,
  	isClipboardTerminalLocal,
  	readImageFromClipboard,
  	readMacFileUrlsFromClipboard,
-@@ -60,6 +61,17 @@ function restorePlatform(): void {
- 	if (platformDescriptor) Object.defineProperty(process, "platform", platformDescriptor);
+@@ -18,6 +19,21 @@ function on(platform: NodeJS.Platform, env: Record<string, string> = {}): void {
+ 	Object.assign(process.env, env);
  }
  
 +const stdoutIsTTY = Object.getOwnPropertyDescriptor(process.stdout, "isTTY");
@@ -2103,44 +1991,35 @@ index 581c2bf..4a835ca 100644
 +	else delete (process.stdout as { isTTY?: boolean }).isTTY;
 +}
 +
- const ENV_KEYS = ["WSL_DISTRO_NAME", "WSL_INTEROP", "DISPLAY", "WAYLAND_DISPLAY", "TERMUX_VERSION"] as const;
- let savedEnv: Partial<Record<(typeof ENV_KEYS)[number], string | undefined>> = {};
- 
-@@ -78,6 +90,7 @@ afterEach(() => {
- 		else process.env[key] = prior;
- 	}
- 	restorePlatform();
++afterEach(() => {
 +	restoreStdoutIsTTY();
- 	vi.restoreAllMocks();
- });
- 
-@@ -244,6 +257,101 @@ describe("readImageFromClipboard dispatch", () => {
- 	});
++});
++
+ /** Children answering in order with `outputs` and `exitCodes`. */
+ const sequence = (outputs: SpawnOutput[], exitCodes: number[] = []) =>
+ 	spySpawn((_call, index) => fakeProcess(outputs[index] ?? "", exitCodes[index] ?? 0));
+@@ -113,6 +129,89 @@ describe("readImageFromClipboard", () => {
+ 	);
  });
  
 +describe("Termux clipboard", () => {
 +	it("copies through termux-clipboard-set with the text on stdin and skips the native bridge", async () => {
-+		setPlatform("android");
-+		process.env.TERMUX_VERSION = "0.118";
++		on("android", { TERMUX_VERSION: "0.118" });
 +		setStdoutIsTTY(false);
 +
-+		const calls: SpawnCall[] = [];
-+		spySpawn(calls, "");
++		const spawn = sequence([""]);
 +		const nativeSpy = vi.spyOn(native, "copyToClipboard").mockImplementation(async () => {});
 +
 +		await copyToClipboard("hello");
 +
-+		expect(calls).toHaveLength(1);
-+		expect(calls[0]?.cmd).toEqual(["termux-clipboard-set"]);
-+		expect(calls[0]?.options.stdin).toEqual(Buffer.from("hello"));
++		expect(spawn.cmds()).toEqual([["termux-clipboard-set"]]);
++		expect(spawn.calls[0]?.stdin).toBe("hello");
 +		expect(nativeSpy).not.toHaveBeenCalled();
 +	});
 +
 +	it("rejects when termux-api is missing and no TTY received OSC 52", async () => {
-+		setPlatform("android");
-+		process.env.TERMUX_VERSION = "0.118";
++		on("android", { TERMUX_VERSION: "0.118" });
 +		setStdoutIsTTY(false);
-+
 +		vi.spyOn(Bun, "spawn").mockImplementation(() => {
 +			throw new Error("ENOENT: termux-clipboard-set not found");
 +		});
@@ -2153,8 +2032,7 @@ index 581c2bf..4a835ca 100644
 +	});
 +
 +	it("rejects when the OSC 52 write is swallowed and no other channel works", async () => {
-+		setPlatform("android");
-+		process.env.TERMUX_VERSION = "0.118";
++		on("android", { TERMUX_VERSION: "0.118" });
 +		setStdoutIsTTY(true);
 +
 +		vi.spyOn(Bun, "spawn").mockImplementation(() => {
@@ -2171,8 +2049,7 @@ index 581c2bf..4a835ca 100644
 +	});
 +
 +	it("resolves after emitting OSC 52 even when the Termux and native backends fail", async () => {
-+		setPlatform("android");
-+		process.env.TERMUX_VERSION = "0.118";
++		on("android", { TERMUX_VERSION: "0.118" });
 +		setStdoutIsTTY(true);
 +
 +		vi.spyOn(Bun, "spawn").mockImplementation(() => {
@@ -2190,34 +2067,29 @@ index 581c2bf..4a835ca 100644
 +	});
 +
 +	it("reads text through termux-clipboard-get", async () => {
-+		setPlatform("android");
-+		process.env.TERMUX_VERSION = "0.118";
++		on("android", { TERMUX_VERSION: "0.118" });
 +
-+		const calls: SpawnCall[] = [];
-+		spySpawn(calls, "hello\n");
++		const spawn = sequence(["hello\n"]);
 +
 +		expect(await readTextFromClipboard()).toBe("hello\n");
-+		expect(calls).toHaveLength(1);
-+		expect(calls[0]?.cmd).toEqual(["termux-clipboard-get"]);
++		expect(spawn.cmds()).toEqual([["termux-clipboard-get"]]);
 +	});
 +
 +	it("returns an empty string and warns when the Termux read fails", async () => {
-+		setPlatform("android");
-+		process.env.TERMUX_VERSION = "0.118";
++		on("android", { TERMUX_VERSION: "0.118" });
 +
-+		const calls: SpawnCall[] = [];
-+		spySpawn(calls, "", 1);
++		const spawn = sequence([""], [1]);
 +
 +		expect(await readTextFromClipboard()).toBe("");
-+		expect(calls[0]?.cmd).toEqual(["termux-clipboard-get"]);
++		expect(spawn.cmds()).toEqual([["termux-clipboard-get"]]);
 +	});
 +});
 +
  describe("readMacFileUrlsFromClipboard", () => {
  	it("returns an empty list on non-darwin platforms without spawning osascript", async () => {
- 		setPlatform("linux");
+ 		on("linux");
 diff --git a/packages/tui/src/driver/session.ts b/packages/tui/src/driver/session.ts
-index 279a79c..e8ef083 100644
+index 279a79c7..e8ef0835 100644
 --- a/packages/tui/src/driver/session.ts
 +++ b/packages/tui/src/driver/session.ts
 @@ -67,13 +67,15 @@ export function terminalCapabilities(): TerminalCapabilities {
@@ -2252,3 +2124,94 @@ index 279a79c..e8ef083 100644
  	}
  }
  
+diff --git a/packages/coding-agent/src/utils/clipboard.ts b/packages/coding-agent/src/utils/clipboard.ts
+index c0e053dd..c4dbccf5 100644
+--- a/packages/coding-agent/src/utils/clipboard.ts
++++ b/packages/coding-agent/src/utils/clipboard.ts
+@@ -142,9 +142,11 @@ export async function copyToClipboard(
+ 	options?: { terminalOnly?: boolean; passthrough?: boolean; html?: string },
+ ): Promise<void> {
+ 	const rich = options?.html !== undefined;
+-	if (!rich) copyThroughTerminal(text, options);
++	let delivered = !rich && copyThroughTerminal(text, options);
+ 	// A selection made over SSH belongs to the client, never to a desktop on the server.
+-	if (!options?.terminalOnly) await copyNatively(text);
++	if (!options?.terminalOnly) {
++		delivered = (await copyNatively(text, delivered)) || delivered;
++	}
+ 	if (rich) copyThroughTerminal(text, options);
+ }
+ 
+@@ -157,8 +159,9 @@ const OSC5522_CHUNK = 3072;
+  * `wdata` packets (the type base64 in their metadata), and the empty `wdata`
+  * that ends it.
+  */
+-function copyThroughTerminal(text: string, options?: { passthrough?: boolean; html?: string }): void {
+-	if (!process.stdout.isTTY) return;
++function copyThroughTerminal(text: string, options?: { passthrough?: boolean; html?: string }): boolean {
++	let delivered = false;
++	if (!process.stdout.isTTY) return delivered;
+ 	let osc = `\x1b]52;c;${Buffer.from(text).toString("base64")}\x07`;
+ 	if (options?.html !== undefined) {
+ 		osc += "\x1b]5522;type=write\x07";
+@@ -177,12 +180,13 @@ function copyThroughTerminal(text: string, options?: { passthrough?: boolean; ht
+ 	const driver = options?.passthrough ? activeTerminalDriver() : null;
+ 	const wrapped = driver?.passthrough(osc) ?? osc;
+ 	// tmux may accept OSC 52 into its paste buffer even when passthrough is disabled.
+-	writeTerminalSequence(wrapped !== osc && driver?.capabilities.multiplexer === "tmux" ? osc + wrapped : wrapped);
++	delivered = writeTerminalSequence(wrapped !== osc && driver?.capabilities.multiplexer === "tmux" ? osc + wrapped : wrapped);
++	return delivered;
+ }
+ 
+ /** The native half of {@link copyToClipboard}: best effort, for local sessions. */
+-async function copyNatively(text: string): Promise<void> {
+-	// Keep pbcopy, document-header writes, and native fallbacks in invocation order.
++async function copyNatively(text: string, alreadyDelivered = false): Promise<boolean> {
++	let delivered = alreadyDelivered;
+ 	let releaseWrite: (() => void) | undefined;
+ 	if (process.platform === "darwin") {
+ 		const previousWrite = macClipboardWrite;
+@@ -197,9 +201,13 @@ async function copyNatively(text: string): Promise<void> {
+ 		if (process.env.TERMUX_VERSION) {
+ 			try {
+ 				await spawnCapture(["termux-clipboard-set"], { input: text, timeoutMs: 5000 });
+-				return;
+-			} catch {
+-				// Fall through to native
++				delivered = true;
++				return true;
++			} catch (error) {
++				logger.warn("clipboard: termux-clipboard-set failed; trying native bridge", {
++					error: String(error),
++				});
++				// Fall through to native.
+ 			}
+ 		}
+ 		// macOS: prefer `pbcopy` over the in-process AppKit write, mirroring the
+@@ -225,15 +233,22 @@ async function copyNatively(text: string): Promise<void> {
+ 					timeoutMs: 5000,
+ 					env: { ...process.env, LANG: "en_US.UTF-8", LC_ALL: "en_US.UTF-8" },
+ 				});
+-				return;
+-			} catch {
++				delivered = true;
++				return true;
++			} catch (error) {
++				logger.warn("clipboard: pbcopy failed; trying native bridge", { error: String(error) });
+ 				// Fall through to native.
+ 			}
+ 		}
+ 
+ 		await nativeCopyToClipboard(text);
+-	} catch {
+-		// Ignore — clipboard copy is best-effort
++		return true;
++	} catch (error) {
++		if (!delivered) {
++			throw error instanceof Error ? error : new Error(`clipboard copy failed: ${String(error)}`);
++		}
++		logger.warn("clipboard: copy failed after OSC 52 was emitted", { error: String(error) });
++		return delivered;
+ 	} finally {
+ 		releaseWrite?.();
+ 	}

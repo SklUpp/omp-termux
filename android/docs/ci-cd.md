@@ -1,75 +1,30 @@
 # CI/CD: Android ARM64 / Termux
 
-Android release automation uses official stable Bun. CI does not compile Bun
-from source.
+Release automation bundles official upstream Bionic Bun (`oven-sh/bun`), split JS, `libomp-compat.so`, and cross-compiled `pi_natives.android-arm64.node` into both `omp-termux.deb` and `omp-termux.tar.gz`.
 
 ## Workflows
 
 | Workflow | Trigger | Purpose |
 |---|---|---|
-| `sync-upstream.yml` | Scheduled/manual | Track the official upstream SHA, then dispatch the release-tree job. |
-| `port-patches.yml` | Sync completion/manual | Build the extended tree, publish `mod`, create the `-ex` tag, dispatch the release. |
-| `ci.yml` | Push/PR/manual/reusable | Run repository checks and Android overlay checks. |
-| `android-release.yml` | Termux `-ex` tag/manual | Build the extended variant. Verify, package, and publish the release. |
+| `sync-upstream.yml` | Scheduled / manual | Track `can1357/oh-my-pi` `main` into `android/UPSTREAM_TRACKED`, dispatch `port-patches.yml`. |
+| `port-patches.yml` | Sync completion / manual | Apply patch queue (`extended`), validate YAML & lockfile, push `mod`, tag `v<ver>-termux-ex`, dispatch release. |
+| `ci.yml` | Push (`main`) / PR / manual / `workflow_call` | Typecheck, collab web build, clean-upstream patch apply, overlay/input/deb checks, host Rust & Bun tests. |
+| `android-release.yml` | Tag `v*-termux-ex*` / manual | Run `ci.yml` preflight, cross-compile `.node` + `libomp-compat.so`, build JS bundle, package `.tar.gz` + `.deb`, publish release. |
 
-`android/versions.env` is the source of truth for the Bun, NDK, Android API,
-and Rust values. The OMP version comes from
-`packages/coding-agent/package.json`.
+`android/versions.env` pins `BUN_VERSION`, `BUN_BOOTSTRAP_VERSION`, `BUN_ARCHIVE_NAME`, `BUN_SHA256`, `NDK_VERSION`, `ANDROID_API`, and `RUST_TOOLCHAIN`. OMP version comes from `packages/coding-agent/package.json`.
 
-```sh
-cat android/versions.env
-python3 -c 'import json; print(json.load(open("packages/coding-agent/package.json"))["version"])'
-```
+## Release pipeline
 
-Manifest fields:
-
-- `BUN_VERSION` — the stable Bun version that ships in the release.
-- `BUN_BOOTSTRAP_VERSION` — the CI-only Bun that the JS and native jobs use.
-- `BUN_ARCHIVE_NAME` — the official Bun Android ARM64 release asset.
-- `BUN_SHA256` — the exact checksum of that asset.
-- `NDK_VERSION`, `ANDROID_API`, `RUST_TOOLCHAIN` — the Android build inputs.
-
-## Release flow
-
-1. `sync-upstream.yml` tracks `main` in `can1357/oh-my-pi`.
-2. `port-patches.yml` applies the sequential raw Git patch queue.
-3. CI validates the patch queue, the release inputs, and the frozen lockfile.
-4. `release-tree` builds the extended variant (`01`..`05`+`90`), publishes
-   `mod`, creates the immutable `v<ver>-termux-ex` tag, and dispatches
-   `android-release.yml`.
-5. `android-release.yml` runs repository checks, Android overlay checks, the
-   native addon build, and the JS bundle build.
-6. `release-publish` downloads official stable Bun:
-```text
-https://github.com/oven-sh/bun/releases/download/bun-v${BUN_VERSION}/${BUN_ARCHIVE_NAME}
-```
-
-This job verifies `BUN_SHA256`, extracts the executable `bun`, checks the
-aarch64 ELF, checks the runtime version, and packages the binary as `./bun`.
-It never uses npm Bun or Termux `pkg bun`, and it has no silent fallback.
-
-Releases are extended only and always use `prerelease: true` and
-`make_latest: false`; the pipeline never promotes an extended build to latest.
-One release runs per tag; tags are never overwritten.
-
-Release output:
-
-- `omp-termux.tar.gz`
-- `omp-termux.tar.gz.sha256`
-- `pi_natives.android-arm64.node`
-- `pi_natives.android-arm64.node.sha256`
-- `verify-browser.sh`
-- `smoke-browser.sh`
-
-## Local checks
-
-```sh
-python3 android/scripts/verify-overlay.py
-OMP_PATCH_PROFILE=extended python3 android/scripts/check-release-inputs.py
-```
+1. `tag-check` resolves the tag commit SHA and pins all downstream jobs to that exact commit.
+2. `preflight` calls `ci.yml` (`quality-check` + `android-overlay-check`).
+3. `native-addon-build` cross-compiles `pi_natives.android-arm64.node` (`build-android-ci.sh`), compiles `libomp-compat.so`, verifies the `PI_NATIVES_VERSION_STAMP` slot, and skips `bun install` (Cargo needs no `node_modules`).
+4. `js-bundle-build` uses `.github/actions/bun-install` (cached `~/.bun/install/cache`) and runs `bun android/scripts/build-termux-js.ts`.
+5. `release-publish` verifies tag immutability, downloads official Bun matching `BUN_SHA256` (aarch64 ELF), assembles `termux-bundle/`, builds `omp-termux.tar.gz` and `omp-termux.deb` (`android/scripts/build-termux-deb.sh`), checks both against the Chromium-absence gate, and publishes pre-release assets:
+   - `omp-termux.deb` + `omp-termux.deb.sha256`
+   - `omp-termux.tar.gz` + `omp-termux.tar.gz.sha256`
+   - `pi_natives.android-arm64.node` + `pi_natives.android-arm64.node.sha256`
+   - `verify-browser.sh`, `smoke-browser.sh`
 
 ## Failure behavior
 
-When sync fails, it fails loudly and opens or updates a GitHub Issue. CI never
-overwrites an existing release tag. If the Bun asset is missing, corrupt, for
-the wrong architecture, or has a checksum mismatch, the release fails closed.
+Upstream sync/port failures open or update a GitHub issue. Existing release tags are never overwritten (tag collisions append `-r<sha12>`). Checksum, architecture, stamp, or Chromium-gate mismatches fail closed.

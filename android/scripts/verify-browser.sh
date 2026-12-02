@@ -52,6 +52,7 @@ PUPPETEER_EXECUTABLE_PATH_VAL="${PUPPETEER_EXECUTABLE_PATH:-}"
 
 INSTALL=0
 CHECK_BUNDLE=""
+CHECK_METADATA=0
 SKIP_DEB_SHA256=0
 
 usage() {
@@ -63,10 +64,11 @@ Binary: \$PREFIX/lib/chromium/chrome  SHA256($CHROMIUM_DEB_NAME)=$CHROMIUM_PACKA
 ELF: ARM64, Android API 24, Bionic /system/bin/linker64 — rejects glibc ld-linux / libc.so.6
 
 Usage:
-  $0 [--install] [--check-bundle PATH] [--skip-deb-sha256] [--help]
+  $0 [--install] [--check-bundle PATH] [--check-metadata] [--skip-deb-sha256] [--help]
 
   --install               idempotently install x11-repo + chromium if missing/mismatched
-  --check-bundle PATH     verify tar.gz at PATH does not contain chromium
+  --check-bundle PATH     verify tar.gz, .deb, or dir at PATH does not contain chromium
+  --check-metadata        verify browser pin, docs pin, and script syntax (no device needed)
   --skip-deb-sha256       skip .deb SHA256 gate (useful on CI without apt cache)
   --help                  this help
 
@@ -74,6 +76,7 @@ Examples:
   $0
   $0 --install
   $0 --check-bundle ./omp-termux.tar.gz
+  $0 --check-metadata
   bash -n $0   # syntax check
 EOF
 }
@@ -82,6 +85,7 @@ while [ $# -gt 0 ]; do
   case "$1" in
     --install) INSTALL=1; shift ;;
     --check-bundle) CHECK_BUNDLE="${2:-}"; [ -n "$CHECK_BUNDLE" ] || { echo "error: --check-bundle requires PATH" >&2; exit 1; }; shift 2 ;;
+    --check-metadata) CHECK_METADATA=1; shift ;;
     --skip-deb-sha256) SKIP_DEB_SHA256=1; shift ;;
     --help|-h) usage; exit 0 ;;
     --) shift; break ;;
@@ -93,6 +97,21 @@ done
 fail() { echo "error: $*" >&2; exit 1; }
 info() { echo "==> $*"; }
 warn() { echo "warn: $*" >&2; }
+
+if [ "$CHECK_METADATA" -eq 1 ]; then
+  script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+  repo_root="$(cd "$script_dir/../.." && pwd)"
+  [ "$CHROMIUM_VERSION" = "149.0.7827.155" ] || fail "unexpected CHROMIUM_VERSION: $CHROMIUM_VERSION"
+  [ "$CHROMIUM_PACKAGE_SHA256" = "36500e23ad23bf2616bb4f215a297ba5a2b9e625992362b9b9c6bd05e0a27272" ] || fail "unexpected CHROMIUM_PACKAGE_SHA256"
+  [ "$CHROMIUM_REPO_URL" = "https://packages.termux.dev/apt/termux-x11" ] || fail "unexpected CHROMIUM_REPO_URL"
+  grep -q "$CHROMIUM_VERSION" "$repo_root/android/docs/verification.md" || fail "verification.md missing $CHROMIUM_VERSION"
+  grep -q "$CHROMIUM_PACKAGE_SHA256" "$repo_root/android/docs/verification.md" || fail "verification.md missing $CHROMIUM_PACKAGE_SHA256"
+  bash -n "$script_dir/verify-browser.sh"
+  bash -n "$script_dir/smoke-browser.sh"
+  bash "$script_dir/smoke-browser.sh" --help >/dev/null
+  info "browser metadata OK — external Termux:X11, not bundled"
+  exit 0
+fi
 
 # Bundle-only verification runs on Ubuntu release runners without a Termux PREFIX.
 if [ -z "${PREFIX:-}" ] && [ -n "$CHECK_BUNDLE" ]; then
@@ -440,6 +459,11 @@ validate_no_bundled_chromium() {
       # Legacy strict root check retained for clarity
       hits="$(tar -tzf "$bundle_path" 2>/dev/null | grep -E '^\./(chrome|chromium|headless_shell)$' || true)"
       [ -z "$hits" ] || fail "bundle $bundle_path contains unexpected Chromium executable at root: $hits"
+    elif command -v dpkg-deb >/dev/null 2>&1 && dpkg-deb -c "$bundle_path" >/dev/null 2>&1; then
+      hits="$(dpkg-deb -c "$bundle_path" 2>/dev/null | grep -i -E "chromium|headless_shell|libchromium" || true)"
+      [ -z "$hits" ] || fail "bundle $bundle_path contains Chromium paths — OMP package must remain free of Chromium: $hits"
+      hits="$(dpkg-deb -c "$bundle_path" 2>/dev/null | awk '{print $NF}' | grep -E '(^|/)(chrome|chromium)(\.exe)?$' || true)"
+      [ -z "$hits" ] || fail "bundle $bundle_path contains Chromium executable: $hits"
     else
       # Not a tar.gz — try directory-style or plain file check
       if [ -d "$bundle_path" ]; then

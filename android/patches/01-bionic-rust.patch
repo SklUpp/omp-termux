@@ -1,8 +1,8 @@
 diff --git a/crates/builtins/src/lib.rs b/crates/builtins/src/lib.rs
-index 16fc49a..d9222be 100644
+index 50947286..75e52b96 100644
 --- a/crates/builtins/src/lib.rs
 +++ b/crates/builtins/src/lib.rs
-@@ -304,6 +304,6 @@ pub use proc_snapshot::{ProcInfo, ProcessStatus};
+@@ -307,6 +307,6 @@ pub use proc_snapshot::{ProcInfo, ProcessStatus};
  /// implementation.
  #[cfg(all(
  	feature = "util.procs",
@@ -11,7 +11,7 @@ index 16fc49a..d9222be 100644
  ))]
  pub use proc_snapshot::sys as proc_sys;
 diff --git a/crates/builtins/src/proc_snapshot.rs b/crates/builtins/src/proc_snapshot.rs
-index 8802a11..9dc720f 100644
+index a5be3c31..ecb5cefd 100644
 --- a/crates/builtins/src/proc_snapshot.rs
 +++ b/crates/builtins/src/proc_snapshot.rs
 @@ -154,7 +154,7 @@ fn procargs2_env(buffer: &[u8]) -> impl Iterator<Item = &[u8]> {
@@ -95,7 +95,7 @@ index 8802a11..9dc720f 100644
  mod proc_snapshot {
  	use std::{collections::HashMap, fs, os::fd::AsFd, time::Duration};
  
-@@ -2091,7 +2135,7 @@ mod proc_snapshot {
+@@ -2109,7 +2153,7 @@ mod proc_snapshot {
  	}
  }
  
@@ -104,7 +104,7 @@ index 8802a11..9dc720f 100644
  pub use proc_snapshot::{ProcInfo, threads_by_pid};
  
  /// The processes a signal must never reach: this one and its ancestors.
-@@ -2115,7 +2159,7 @@ pub use proc_snapshot::{ProcInfo, threads_by_pid};
+@@ -2133,7 +2177,7 @@ pub use proc_snapshot::{ProcInfo, threads_by_pid};
  ///
  /// Listing is unaffected: `pgrep` still reports ancestors and `ps` still shows
  /// them. Only signalling consults this.
@@ -113,7 +113,7 @@ index 8802a11..9dc720f 100644
  pub struct HostProcesses {
  	/// This process and its ancestors, nearest first.
  	pub pids:  smallvec::SmallVec<[i32; 16]>,
-@@ -2128,7 +2172,7 @@ pub struct HostProcesses {
+@@ -2146,7 +2190,7 @@ pub struct HostProcesses {
  /// Keeping the walk over this rather than over [`ProcInfo`] lets the recycling
  /// cases — which are otherwise only reachable by winning a race against the OS —
  /// be tested with a synthetic tree.
@@ -122,7 +122,7 @@ index 8802a11..9dc720f 100644
  #[derive(Clone, Copy)]
  struct ChainNode {
  	ppid:  Option<i32>,
-@@ -2138,7 +2182,7 @@ struct ChainNode {
+@@ -2156,7 +2200,7 @@ struct ChainNode {
  	start: u64,
  }
  
@@ -131,7 +131,7 @@ index 8802a11..9dc720f 100644
  impl HostProcesses {
  	/// Whether signalling `target` would reach this process or one of its
  	/// ancestors.
-@@ -2224,7 +2268,7 @@ impl HostProcesses {
+@@ -2242,7 +2286,7 @@ impl HostProcesses {
  	}
  }
  
@@ -141,7 +141,7 @@ index 8802a11..9dc720f 100644
  	use super::{HostProcesses, ProcInfo};
  
 diff --git a/crates/builtins/src/ps.rs b/crates/builtins/src/ps.rs
-index 077212b..8d5ab35 100644
+index 077212b8..8d5ab354 100644
 --- a/crates/builtins/src/ps.rs
 +++ b/crates/builtins/src/ps.rs
 @@ -1284,7 +1284,7 @@ fn format_ps_elapsed(duration: Duration) -> String {
@@ -154,7 +154,7 @@ index 077212b..8d5ab35 100644
  	let value = fs::read_to_string("/proc/meminfo")
  		.ok()?
 diff --git a/crates/builtins/src/rsync/transport/tcp/sock_unix.rs b/crates/builtins/src/rsync/transport/tcp/sock_unix.rs
-index d28e8c0..c6f521f 100644
+index d28e8c06..c6f521f3 100644
 --- a/crates/builtins/src/rsync/transport/tcp/sock_unix.rs
 +++ b/crates/builtins/src/rsync/transport/tcp/sock_unix.rs
 @@ -133,13 +133,18 @@ pub(super) fn resolve(
@@ -178,7 +178,7 @@ index d28e8c0..c6f521f 100644
  			0,
  			libc::NI_NUMERICHOST,
 diff --git a/crates/builtins/src/rsync/tree/sys.rs b/crates/builtins/src/rsync/tree/sys.rs
-index e15c133..71d40f1 100644
+index e15c133f..71d40f14 100644
 --- a/crates/builtins/src/rsync/tree/sys.rs
 +++ b/crates/builtins/src/rsync/tree/sys.rs
 @@ -267,7 +267,20 @@ pub(crate) fn mknodat(
@@ -219,7 +219,7 @@ index e15c133..71d40f1 100644
  pub(crate) fn read_dir(fd: OwnedFd) -> io::Result<Vec<OsString>> {
  	let mut dir = rustix::fs::Dir::new(fd)?;
 diff --git a/crates/builtins/src/sort.rs b/crates/builtins/src/sort.rs
-index 4e564ad..719277f 100644
+index 4e564adc..719277f8 100644
 --- a/crates/builtins/src/sort.rs
 +++ b/crates/builtins/src/sort.rs
 @@ -126,7 +126,7 @@ fn file_size_hint(fs: &BlockingFs, files: &[OsString]) -> Option<usize> {
@@ -327,18 +327,18 @@ index 4e564ad..719277f 100644
  		std::fs::create_dir_all(dir).unwrap();
  		for (name, contents) in files {
 diff --git a/crates/natives/Cargo.toml b/crates/natives/Cargo.toml
-index c0a0c35..e590cf5 100644
+index 881cadd0..e5a520ba 100644
 --- a/crates/natives/Cargo.toml
 +++ b/crates/natives/Cargo.toml
-@@ -18,7 +18,6 @@ workspace = true
- [dependencies]
+@@ -19,7 +19,6 @@ workspace = true
+ aho-corasick.workspace = true
  anyhow.workspace = true
  async-trait.workspace = true
 -arboard.workspace = true
  base64.workspace = true
  fontdue.workspace = true
  ttf-parser.workspace = true
-@@ -51,7 +50,6 @@ omp-iso.workspace = true
+@@ -52,7 +51,6 @@ omp-iso.workspace = true
  omp-predict.workspace = true
  omp-shell.workspace = true
  omp-vfs.workspace = true
@@ -346,7 +346,7 @@ index c0a0c35..e590cf5 100644
  omp-web.workspace = true
  ptts.workspace = true
  png.workspace = true
-@@ -67,6 +65,10 @@ xutf.workspace = true
+@@ -70,6 +68,10 @@ tokenizers.workspace = true
  zstd.workspace = true
  xxhash-rust.workspace = true
  
@@ -358,7 +358,7 @@ index c0a0c35..e590cf5 100644
  ashpd = { version = "=0.13.13", default-features = false, features = ["remote_desktop", "screencast", "tokio"] }
  atspi = { version = "=0.30.0", default-features = false, features = ["proxies", "tokio", "wrappers", "zbus"] }
 diff --git a/crates/natives/src/audio.rs b/crates/natives/src/audio.rs
-index 0ac8ad3..81ef44a 100644
+index 0ac8ad3f..81ef44a6 100644
 --- a/crates/natives/src/audio.rs
 +++ b/crates/natives/src/audio.rs
 @@ -4,6 +4,7 @@
@@ -485,7 +485,7 @@ index 0ac8ad3..81ef44a 100644
 +	}
 +}
 diff --git a/crates/natives/src/clipboard.rs b/crates/natives/src/clipboard.rs
-index 50d6dab..d09bc27 100644
+index 50d6daba..d09bc278 100644
 --- a/crates/natives/src/clipboard.rs
 +++ b/crates/natives/src/clipboard.rs
 @@ -5,9 +5,12 @@
@@ -623,7 +623,7 @@ index 50d6dab..d09bc27 100644
  	use super::dib_to_png;
  
 diff --git a/crates/natives/src/crash_handler.rs b/crates/natives/src/crash_handler.rs
-index a3f5213..c6aac68 100644
+index a3f5213a..c6aac685 100644
 --- a/crates/natives/src/crash_handler.rs
 +++ b/crates/natives/src/crash_handler.rs
 @@ -97,6 +97,7 @@ pub fn install() {
@@ -635,7 +635,7 @@ index a3f5213..c6aac68 100644
  			// Print the canonical line before doing anything allocation-prone.
  			// Capture raw IPs onto the stack up front so a secondary allocation
 diff --git a/crates/natives/src/desktop/ax.rs b/crates/natives/src/desktop/ax.rs
-index b49ded5..83511c0 100644
+index b49ded57..83511c07 100644
 --- a/crates/natives/src/desktop/ax.rs
 +++ b/crates/natives/src/desktop/ax.rs
 @@ -24,6 +24,8 @@ pub enum AxHandle {
@@ -675,7 +675,7 @@ index b49ded5..83511c0 100644
  			Self::Test(id) => id.hash(state),
  			#[cfg(test)]
 diff --git a/crates/natives/src/desktop/control.rs b/crates/natives/src/desktop/control.rs
-index d492569..77e89cb 100644
+index d4925699..77e89cbf 100644
 --- a/crates/natives/src/desktop/control.rs
 +++ b/crates/natives/src/desktop/control.rs
 @@ -652,6 +652,10 @@ type EscapeMonitor = macos::EscapeMonitor;
@@ -721,7 +721,7 @@ index d492569..77e89cb 100644
  
  struct KernelOwner {
 diff --git a/crates/natives/src/lib.rs b/crates/natives/src/lib.rs
-index fa81cde..92f1ff2 100644
+index e61f828c..cdbae4ea 100644
 --- a/crates/natives/src/lib.rs
 +++ b/crates/natives/src/lib.rs
 @@ -20,7 +20,7 @@
@@ -734,7 +734,7 @@ index fa81cde..92f1ff2 100644
  pub mod altgr;
  pub mod appearance;
 diff --git a/crates/natives/src/live.rs b/crates/natives/src/live.rs
-index 1686600..234d7f6 100644
+index 1686600b..234d7f64 100644
 --- a/crates/natives/src/live.rs
 +++ b/crates/natives/src/live.rs
 @@ -5,117 +5,185 @@
@@ -1017,7 +1017,7 @@ index 1686600..234d7f6 100644
 +    fn drop(&mut self) {}
  }
 diff --git a/crates/natives/src/pty/unix.rs b/crates/natives/src/pty/unix.rs
-index 3b1100d..37a7a9c 100644
+index 3b1100d5..37a7a9c2 100644
 --- a/crates/natives/src/pty/unix.rs
 +++ b/crates/natives/src/pty/unix.rs
 @@ -51,9 +51,9 @@ pub(super) fn spawn(slave: OwnedFd, spawn: &Spawn<'_>) -> io::Result<Child> {
@@ -1033,7 +1033,7 @@ index 3b1100d..37a7a9c 100644
  			if controlling == -1 {
  				return Err(io::Error::last_os_error());
 diff --git a/crates/shell/src/bash/vm/builtins/zsh_mod_rlimits.rs b/crates/shell/src/bash/vm/builtins/zsh_mod_rlimits.rs
-index aab7845..96929b2 100644
+index aab7845b..96929b20 100644
 --- a/crates/shell/src/bash/vm/builtins/zsh_mod_rlimits.rs
 +++ b/crates/shell/src/bash/vm/builtins/zsh_mod_rlimits.rs
 @@ -53,7 +53,7 @@ enum Kind {
@@ -1072,7 +1072,7 @@ index aab7845..96929b2 100644
  	ri(Rlimit::Cpu, "cputime", Kind::Time, 1, b't', "cpu time (seconds)"),
  	ri(Rlimit::Fsize, "filesize", Kind::Memory, 512, b'f', "file size (blocks)"),
 diff --git a/crates/shell/src/bin/obash/fault.rs b/crates/shell/src/bin/obash/fault.rs
-index 1a9f773..c1f3966 100644
+index 1a9f7730..c1f39662 100644
 --- a/crates/shell/src/bin/obash/fault.rs
 +++ b/crates/shell/src/bin/obash/fault.rs
 @@ -1050,7 +1050,7 @@ mod os {
@@ -1085,10 +1085,10 @@ index 1a9f773..c1f3966 100644
  		} else {
  			match std::env::current_exe() {
 diff --git a/crates/shell/src/process/host.rs b/crates/shell/src/process/host.rs
-index b42b1a0..6ff9328 100644
+index 27afb8c8..1b5cd752 100644
 --- a/crates/shell/src/process/host.rs
 +++ b/crates/shell/src/process/host.rs
-@@ -661,9 +661,9 @@ pub fn ignored_on_entry() -> crate::bash::SigSet {
+@@ -662,9 +662,9 @@ pub fn ignored_on_entry() -> crate::bash::SigSet {
  pub fn inherited_fds(embedded: bool) -> Vec<(i32, Box<dyn File>)> {
  	use std::os::fd::FromRawFd;
  
@@ -1100,7 +1100,7 @@ index b42b1a0..6ff9328 100644
  	let mut fds: Vec<i32> = {
  		let Ok(entries) = std::fs::read_dir("/dev/fd") else {
  			return Vec::new();
-@@ -706,7 +706,7 @@ pub fn inherited_fds(embedded: bool) -> Vec<(i32, Box<dyn File>)> {
+@@ -707,7 +707,7 @@ pub fn inherited_fds(embedded: bool) -> Vec<(i32, Box<dyn File>)> {
  
  /// Enumerate inherited descriptor candidates without libc's 32 KiB
  /// directory buffer, which otherwise faults in unused startup pages.
@@ -1109,7 +1109,7 @@ index b42b1a0..6ff9328 100644
  fn open_fds() -> Vec<i32> {
  	use std::os::fd::{AsRawFd, FromRawFd, OwnedFd};
  
-@@ -756,7 +756,7 @@ fn open_fds() -> Vec<i32> {
+@@ -757,7 +757,7 @@ fn open_fds() -> Vec<i32> {
  	fds
  }
  
@@ -1119,7 +1119,7 @@ index b42b1a0..6ff9328 100644
  fn open_fds_spans_directory_batches() {
  	use std::os::fd::AsRawFd;
 diff --git a/crates/shell/src/process/signals.rs b/crates/shell/src/process/signals.rs
-index 200294c..cf09fb0 100644
+index 200294c6..cf09fb01 100644
 --- a/crates/shell/src/process/signals.rs
 +++ b/crates/shell/src/process/signals.rs
 @@ -38,15 +38,15 @@ mod unix {
@@ -1161,7 +1161,7 @@ index 200294c..cf09fb0 100644
  				return ignored;
  			}
 diff --git a/crates/shell/src/proctree.rs b/crates/shell/src/proctree.rs
-index 9733435..c625d61 100644
+index 97334354..c625d616 100644
 --- a/crates/shell/src/proctree.rs
 +++ b/crates/shell/src/proctree.rs
 @@ -15,7 +15,7 @@ pub use omp_builtins::ProcessStatus;
@@ -1174,7 +1174,7 @@ index 9733435..c625d61 100644
  	use std::{
  		collections::HashSet,
 diff --git a/crates/shell/src/sys/proc.rs b/crates/shell/src/sys/proc.rs
-index 7614648..07d20c5 100644
+index 7614648c..07d20c53 100644
 --- a/crates/shell/src/sys/proc.rs
 +++ b/crates/shell/src/sys/proc.rs
 @@ -204,7 +204,7 @@ pub fn signal_each<'a>(procs: impl IntoIterator<Item = &'a ProcInfo>, sig: i32)
@@ -1238,10 +1238,10 @@ index 7614648..07d20c5 100644
  		// With the pidfd open the pid cannot be reused for another process
  		// while we check that it still names the scanned one.
 diff --git a/crates/shell/src/sys/ready.rs b/crates/shell/src/sys/ready.rs
-index 02743e8..0db7ef0 100644
+index 48d68d2b..4ac3739d 100644
 --- a/crates/shell/src/sys/ready.rs
 +++ b/crates/shell/src/sys/ready.rs
-@@ -41,11 +41,11 @@ pub const WRITE: i16 = libc::POLLOUT;
+@@ -44,11 +44,11 @@ pub const WRITE: i16 = libc::POLLOUT;
  
  /// Bytes a write may carry after [`now`] reported `WRITE` without risking a
  /// wait: `PIPE_BUF` (POSIX: a pipe that polls writable takes this much).
@@ -1256,7 +1256,7 @@ index 02743e8..0db7ef0 100644
  
  /// Whether `fd` is ready for `events` right now (also when it hung up or
 diff --git a/crates/shell/src/sys/rlimit.rs b/crates/shell/src/sys/rlimit.rs
-index f8a28ae..f558bf9 100644
+index f8a28ae4..f558bf90 100644
 --- a/crates/shell/src/sys/rlimit.rs
 +++ b/crates/shell/src/sys/rlimit.rs
 @@ -31,18 +31,23 @@ pub(crate) const fn resource(r: Rlimit) -> Option<Resource> {
@@ -1308,7 +1308,7 @@ index f8a28ae..f558bf9 100644
  	}
  
 diff --git a/crates/shell/src/sys/socket.rs b/crates/shell/src/sys/socket.rs
-index c351de7..5eb1c79 100644
+index 1744fb72..23903401 100644
 --- a/crates/shell/src/sys/socket.rs
 +++ b/crates/shell/src/sys/socket.rs
 @@ -378,6 +378,11 @@ fn lookup(host: &str, family: IpFamily) -> io::Result<Vec<IpAddr>> {
@@ -1333,7 +1333,7 @@ index c351de7..5eb1c79 100644
  			0,
  			libc::NI_NAMEREQD,
 diff --git a/crates/shell/src/sys/spawn/unix.rs b/crates/shell/src/sys/spawn/unix.rs
-index e62cdf3..360fc61 100644
+index 49eb09ef..402c4394 100644
 --- a/crates/shell/src/sys/spawn/unix.rs
 +++ b/crates/shell/src/sys/spawn/unix.rs
 @@ -74,9 +74,9 @@ use crate::{
@@ -1349,7 +1349,7 @@ index e62cdf3..360fc61 100644
  
  /// Waiter and escalation threads only wait and signal.
 diff --git a/crates/shell/src/sys/tty.rs b/crates/shell/src/sys/tty.rs
-index c588279..f30de2c 100644
+index c5882793..f30de2cc 100644
 --- a/crates/shell/src/sys/tty.rs
 +++ b/crates/shell/src/sys/tty.rs
 @@ -51,7 +51,7 @@ mod unix {
@@ -1464,10 +1464,10 @@ index c588279..f30de2c 100644
  		if let Some(i) = ispeed {
  			// SAFETY: `os` is a valid termios.
 diff --git a/crates/vfs/src/fs.rs b/crates/vfs/src/fs.rs
-index 76d67f7..bc110fe 100644
+index 9e4b2e09..b3cc62bd 100644
 --- a/crates/vfs/src/fs.rs
 +++ b/crates/vfs/src/fs.rs
-@@ -518,8 +518,21 @@ fn may_access(path: &Path, mode: libc::c_int) -> bool {
+@@ -593,8 +593,21 @@ fn may_access(path: &Path, mode: libc::c_int) -> bool {
  	let Ok(path) = std::ffi::CString::new(path.as_os_str().as_bytes()) else {
  		return false;
  	};
@@ -1491,7 +1491,7 @@ index 76d67f7..bc110fe 100644
  
  /// Reads a whole host file. Under a cancellable scope the read goes through
 diff --git a/crates/xfs/src/watch/inotify.rs b/crates/xfs/src/watch/inotify.rs
-index 451dfc7..2989a72 100644
+index 451dfc7d..2989a72e 100644
 --- a/crates/xfs/src/watch/inotify.rs
 +++ b/crates/xfs/src/watch/inotify.rs
 @@ -45,6 +45,21 @@ const ACCESSES: u32 = libc::IN_ACCESS | libc::IN_OPEN | libc::IN_CLOSE_NOWRITE;
