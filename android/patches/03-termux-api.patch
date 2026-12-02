@@ -2154,12 +2154,14 @@ index c0e053dd..c4dbccf5 100644
  	let osc = `\x1b]52;c;${Buffer.from(text).toString("base64")}\x07`;
  	if (options?.html !== undefined) {
  		osc += "\x1b]5522;type=write\x07";
-@@ -177,12 +180,13 @@ function copyThroughTerminal(text: string, options?: { passthrough?: boolean; ht
+@@ -177,12 +180,15 @@ function copyThroughTerminal(text: string, options?: { passthrough?: boolean; ht
  	const driver = options?.passthrough ? activeTerminalDriver() : null;
  	const wrapped = driver?.passthrough(osc) ?? osc;
  	// tmux may accept OSC 52 into its paste buffer even when passthrough is disabled.
 -	writeTerminalSequence(wrapped !== osc && driver?.capabilities.multiplexer === "tmux" ? osc + wrapped : wrapped);
-+	delivered = writeTerminalSequence(wrapped !== osc && driver?.capabilities.multiplexer === "tmux" ? osc + wrapped : wrapped);
++	delivered = writeTerminalSequence(
++		wrapped !== osc && driver?.capabilities.multiplexer === "tmux" ? osc + wrapped : wrapped,
++	);
 +	return delivered;
  }
  
