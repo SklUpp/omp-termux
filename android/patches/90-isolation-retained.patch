@@ -5992,7 +5992,7 @@ index 00000000..f919153d
 +	});
 +});
 diff --git a/packages/coding-agent/test/task/persisted-revive.test.ts b/packages/coding-agent/test/task/persisted-revive.test.ts
-index 56b3402b..5b86cce6 100644
+index 56b3402..13e7015 100644
 --- a/packages/coding-agent/test/task/persisted-revive.test.ts
 +++ b/packages/coding-agent/test/task/persisted-revive.test.ts
 @@ -19,6 +19,7 @@ import type { PreparedExtension } from "@oh-my-pi/pi-coding-agent/extensibility/
@@ -6158,9 +6158,9 @@ index 56b3402b..5b86cce6 100644
 +
 +/** Sandbox in its derived slot under the worktrees root, plus a separate repo. */
 +function isolatedFixture(): IsolatedFixture {
-+	const root = makeTempDir("@pi-revive-iso-root-");
++	const root = makeTempDir();
 +	setWorktreesDir(root);
-+	const repo = makeTempDir("@pi-revive-iso-repo-");
++	const repo = makeTempDir();
 +	const id = "persisted-restricted";
 +	const slot = getTaskIsolationSlot(repo, id);
 +	const base = path.join(root, slot);
