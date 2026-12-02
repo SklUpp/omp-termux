@@ -9,7 +9,7 @@ Releases ship an autonomous single package (`omp-termux.deb`) and a tarball (`om
 
 ```sh
 TAG=$(curl -fsSL "https://api.github.com/repos/SklUpp/omp-termux/releases?per_page=20" \
-  | sed -n 's/.*"tag_name":[[:space:]]*"\([^"]*-termux-ex[^"]*\)".*/\1/p' | head -n1)
+  | awk -F'"' '/"tag_name"[[:space:]]*:.*-termux-ex/ { if (!t) t=$4 } END { print t }')
 curl -fLO "https://github.com/SklUpp/omp-termux/releases/download/$TAG/omp-termux.deb"
 curl -fLO "https://github.com/SklUpp/omp-termux/releases/download/$TAG/omp-termux.deb.sha256"
 sha256sum -c omp-termux.deb.sha256
