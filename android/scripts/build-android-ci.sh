@@ -135,48 +135,9 @@ ar = "$NDK_AR"
 runner = "$NDK_CLANG"
 EOF
 
-# Locate the napi bin. The CLI is declared as a dev dependency in
-# packages/natives, so `bun install` should hoist `node_modules/.bin/napi` to
-# the repo root, but workspace hoisting varies; check several locations and
-# fall back to a direct JS entry.
-NAPI_BIN=""
-for candidate in \
-	"$REPO_ROOT/node_modules/.bin/napi" \
-	"$REPO_ROOT/packages/natives/node_modules/.bin/napi"
-do
-	if [ -x "$candidate" ]; then
-		NAPI_BIN="$candidate"
-		break
-	fi
-done
-if [ -z "$NAPI_BIN" ]; then
-	NAPI_BIN="$(command -v napi 2>/dev/null || true)"
-fi
-# Last resort: invoke the JS entry directly via node.
-if [ -z "$NAPI_BIN" ] || [ ! -x "$NAPI_BIN" ]; then
-	ENTRY=""
-	for c in \
-		"$REPO_ROOT/node_modules/@napi-rs/cli/cli.mjs" \
-		"$REPO_ROOT/node_modules/@napi-rs/cli/dist/cli.js" \
-		"$REPO_ROOT/packages/natives/node_modules/@napi-rs/cli/cli.mjs"
-	do
-		if [ -f "$c" ]; then ENTRY="$c"; break; fi
-	done
-	if [ -n "$ENTRY" ] && command -v node >/dev/null 2>&1; then
-		NAPI_BIN="node"
-		# Use a wrapper: shift args to put the entry first.
-		napi_entry="$ENTRY"
-	fi
-fi
-if [ -z "$NAPI_BIN" ]; then
-	echo "error: napi CLI not found in workspace node_modules" >&2
-	echo "rerun 'bun install' from repo root" >&2
-	exit 1
-fi
-
 echo "==> Cross-compiling pi-natives (aarch64-linux-android, jobs=$JOBS)"
 echo "    NDK clang: $NDK_CLANG"
-echo "    napi bin:  $NAPI_BIN"
+echo "    NDK clang: $NDK_CLANG"
 
 mkdir -p "$NATIVE_DIR/.build"
 TMP_DIR="$(mktemp -d "$NATIVE_DIR/.build/cross-XXXXXX")"
