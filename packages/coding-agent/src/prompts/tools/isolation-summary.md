@@ -15,6 +15,20 @@ Isolation: no changes captured.
 {% for patch in nestedPatchPaths %}
 - nested repository patch: `{{ patch }}`
 {% endfor %}
+{% elif kind == "deferred" %}
+Isolation: changes are captured and held in the retained workspace. Not applied.
+{% if agentId %}
+Send `/integrate` to `worktree://{{agentId}}` (via `write`) to apply the latest workspace changes to the parent checkout.
+{% endif %}
+{% if branchName %}
+- branch: `{{branchName}}`
+{% endif %}
+{% if rootPatchPath %}
+- patch: `{{rootPatchPath}}`
+{% endif %}
+{% for patch in nestedPatchPaths %}
+- nested repository patch: `{{ patch }}`
+{% endfor %}
 {% elif kind == "capture-error" %}
 <system-notification>Isolation: {{error}}</system-notification>
 {% if branchName %}
@@ -88,4 +102,7 @@ Nested repository patches (not applied):
 - {{ patch }}
 {% endfor %}
 {% endif %}
+{% endif %}
+{% if retainedDir %}
+Isolation workspace retained at `{{retainedDir}}`; revive and release the agent to capture its changes. `omp worktree clear` never deletes it.
 {% endif %}
