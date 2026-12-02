@@ -194,17 +194,16 @@ if not m:
 body = m.group(1)
 replacements = {
     # Inherit release (not dev): dev defaults CGU=256 and package.* opt=2.
-    # cargo#17205: CGU too low also OOMs (one huge unit). Keep moderate CGU
-    # and serialize via cargo -j1 + RAYON_NUM_THREADS=1 so units run one-by-one.
+    # ThinLTO with CGU=16 shrinks .text/.rela.dyn and dlopen latency while
+    # keeping runner peak RAM bounded under CARGO_BUILD_JOBS=2; preserve
+    # Cargo.toml panic = "unwind" so Blocking::compute/uutils recover safely.
     "inherits": 'inherits = "release"',
-    "lto": "lto = false",
-    "codegen-units": "codegen-units = 256",
+    "lto": 'lto = "thin"',
+    "codegen-units": "codegen-units = 16",
     "debug": "debug = false",
     "opt-level": 'opt-level = 3',
     "incremental": "incremental = true",
     "strip": 'strip = "symbols"',
-    "panic": 'panic = "abort"',
-}
 lines = []
 seen = set()
 for line in body.splitlines(True):
@@ -225,7 +224,7 @@ if '[profile.ci.package."*"]' not in text:
 [profile.ci.package."*"]
 opt-level = 3
 debug = false
-codegen-units = 256
+codegen-units = 16
 """
 p.write_text(text)
 print("patched [profile.ci] for low-memory Android build")
@@ -245,7 +244,7 @@ export CARGO_BUILD_PIPELINING=true
 if command -v sccache >/dev/null 2>&1; then
 	export RUSTC_WRAPPER=sccache
 fi
-export RUSTFLAGS="${RUSTFLAGS:--C opt-level=3 -C debuginfo=0 -C strip=symbols -C linker-plugin-lto=no -C link-arg=-fuse-ld=lld}"
+export RUSTFLAGS="${RUSTFLAGS:--C opt-level=3 -C debuginfo=0 -C strip=symbols -C link-arg=-fuse-ld=lld}"
 echo "    MAKEFLAGS=$MAKEFLAGS RAYON_NUM_THREADS=$RAYON_NUM_THREADS RUSTFLAGS=$RUSTFLAGS"
 echo "    memory before cargo:"
 free -h || true

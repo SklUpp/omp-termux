@@ -327,7 +327,7 @@ index 4e564adc..719277f8 100644
  		std::fs::create_dir_all(dir).unwrap();
  		for (name, contents) in files {
 diff --git a/crates/natives/Cargo.toml b/crates/natives/Cargo.toml
-index 881cadd0..e5a520ba 100644
+index 881cadd..df12d51 100644
 --- a/crates/natives/Cargo.toml
 +++ b/crates/natives/Cargo.toml
 @@ -19,7 +19,6 @@ workspace = true
@@ -338,21 +338,24 @@ index 881cadd0..e5a520ba 100644
  base64.workspace = true
  fontdue.workspace = true
  ttf-parser.workspace = true
-@@ -52,7 +51,6 @@ omp-iso.workspace = true
+@@ -52,9 +51,7 @@ omp-iso.workspace = true
  omp-predict.workspace = true
  omp-shell.workspace = true
  omp-vfs.workspace = true
 -omp-voice.workspace = true
  omp-web.workspace = true
- ptts.workspace = true
+-ptts.workspace = true
  png.workspace = true
-@@ -70,6 +68,10 @@ tokenizers.workspace = true
+ prost.workspace = true
+ rayon.workspace = true
+@@ -70,6 +67,11 @@ tokenizers.workspace = true
  zstd.workspace = true
  xxhash-rust.workspace = true
  
 +[target.'cfg(not(target_os = "android"))'.dependencies]
 +arboard.workspace = true
 +omp-voice.workspace = true
++ptts.workspace = true
 +
  [target.'cfg(target_os = "linux")'.dependencies]
  ashpd = { version = "=0.13.13", default-features = false, features = ["remote_desktop", "screencast", "tokio"] }
@@ -1536,3 +1539,242 @@ index 451dfc7d..2989a72e 100644
  		}
  		Ok(())
  	}
+diff --git a/crates/natives/src/tts.rs b/crates/natives/src/tts.rs
+index d601f28..9dbbb78 100644
+--- a/crates/natives/src/tts.rs
++++ b/crates/natives/src/tts.rs
+@@ -5,11 +5,14 @@
+ //! directory the TypeScript downloader filled, then synthesizes one speakable
+ //! segment per call on libuv's pool, so generation never blocks the JS thread.
+ 
++#[cfg(not(target_os = "android"))]
+ use std::{collections::HashMap, sync::Arc};
+ 
+ use napi::{Error, Result, Status, bindgen_prelude::Float32Array};
+ use napi_derive::napi;
++#[cfg(not(target_os = "android"))]
+ use parking_lot::Mutex;
++#[cfg(not(target_os = "android"))]
+ use ptts::{
+ 	checkpoint::{Checkpoint, ResolveOptions},
+ 	comp::{GainConfig, LimiterConfig, ModuleConfig},
+@@ -21,13 +24,18 @@ use crate::task::{self, Promise};
+ 
+ /// Conditioner that stretches (positive) or compresses (negative) predicted
+ /// durations; the checkpoint's only speaking-rate control.
++#[cfg(not(target_os = "android"))]
+ const DURATION_DELTA: &str = "duration_delta";
+ 
+ /// Make-up gain: Phonon peaks around -7 dBFS, well below the rest of the
+ /// speech stack. The limiter keeps the boosted peaks off full scale.
++#[cfg(not(target_os = "android"))]
+ const MAKEUP_GAIN_DB: f32 = 4.0;
++#[cfg(not(target_os = "android"))]
+ const LIMITER_HEADROOM_DB: f32 = 1.0;
++#[cfg(not(target_os = "android"))]
+ const LIMITER_LOOKAHEAD_MS: f32 = 5.0;
++#[cfg(not(target_os = "android"))]
+ const LIMITER_RELEASE_MS: f32 = 50.0;
+ 
+ /// Request options for [`PhononTts::synthesize`].
+@@ -43,12 +51,14 @@ pub struct PhononSpeechOptions {
+ 
+ /// A loaded model and the `duration_delta` its conditioners were last baked
+ /// with. Rebaking clears the primed voice cache, so it only runs on change.
++#[cfg(not(target_os = "android"))]
+ struct Model {
+ 	synth:          Synth,
+ 	duration_delta: f64,
+ }
+ 
+ /// One loaded Phonon checkpoint, English normalization, CPU inference.
++#[cfg(not(target_os = "android"))]
+ #[napi]
+ pub struct PhononTts {
+ 	model:       Arc<Mutex<Model>>,
+@@ -56,10 +66,18 @@ pub struct PhononTts {
+ 	voices:      Vec<String>,
+ }
+ 
++#[cfg(target_os = "android")]
++#[napi]
++pub struct PhononTts {
++	_private: (),
++}
++
++#[cfg(not(target_os = "android"))]
+ fn tts_error(context: &str, error: impl std::fmt::Display) -> Error {
+ 	Error::new(Status::GenericFailure, format!("{context}: {error}"))
+ }
+ 
++#[cfg(not(target_os = "android"))]
+ fn load_model(model_dir: &str) -> Result<PhononTts> {
+ 	let checkpoint =
+ 		Checkpoint::resolve(model_dir, ResolveOptions { quant: Quant::Q80, weights: None })
+@@ -87,6 +105,7 @@ fn load_model(model_dir: &str) -> Result<PhononTts> {
+ 	})
+ }
+ 
++#[cfg(not(target_os = "android"))]
+ #[napi]
+ impl PhononTts {
+ 	/// Load the checkpoint in `modelDir`: `config.json`, `tokenizer.json`,
+@@ -151,3 +170,42 @@ impl PhononTts {
+ 		})
+ 	}
+ }
++
++#[cfg(target_os = "android")]
++#[napi]
++impl PhononTts {
++	/// Phonon TTS is unsupported on Android/Termux.
++	#[napi]
++	#[allow(clippy::use_self, reason = "napi return types must name the exported class")]
++	pub fn load(model_dir: String) -> Promise<PhononTts> {
++		task::blocking("tts.load", (), move |_| {
++			let _ = model_dir;
++			Err(Error::new(Status::GenericFailure, "Native PhononTts is unsupported on Android/Termux"))
++		})
++	}
++
++	/// PCM sample rate of every synthesized buffer, in Hz.
++	#[napi(getter)]
++	pub const fn sample_rate(&self) -> u32 {
++		0
++	}
++
++	/// Registered voice names, sorted.
++	#[napi(getter)]
++	pub const fn voices(&self) -> Vec<String> {
++		Vec::new()
++	}
++
++	/// Phonon TTS synthesis is unsupported on Android/Termux.
++	#[napi]
++	pub fn synthesize(
++		&self,
++		text: String,
++		options: Option<PhononSpeechOptions>,
++	) -> Promise<Float32Array> {
++		task::blocking("tts.synthesize", (), move |_| {
++			let _ = (text, options);
++			Err(Error::new(Status::GenericFailure, "Native PhononTts is unsupported on Android/Termux"))
++		})
++	}
++}
+diff --git a/crates/natives/src/memory.rs b/crates/natives/src/memory.rs
+index da8e395..903727d 100644
+--- a/crates/natives/src/memory.rs
++++ b/crates/natives/src/memory.rs
+@@ -33,11 +33,11 @@ pub struct NativeWork(());
+ /// Count a blocking native job as running until the guard drops.
+ #[inline]
+ #[cfg_attr(
+-	not(all(target_os = "linux", target_env = "gnu")),
+-	expect(clippy::missing_const_for_fn, reason = "only the glibc build calls into the allocator")
++	not(any(all(target_os = "linux", target_env = "gnu"), target_os = "android")),
++	expect(clippy::missing_const_for_fn, reason = "only glibc and android builds call into the allocator")
+ )]
+ pub fn native_work() -> NativeWork {
+-	#[cfg(all(target_os = "linux", target_env = "gnu"))]
++	#[cfg(any(all(target_os = "linux", target_env = "gnu"), target_os = "android"))]
+ 	allocator::begin();
+ 	NativeWork(())
+ }
+@@ -45,7 +45,7 @@ pub fn native_work() -> NativeWork {
+ impl Drop for NativeWork {
+ 	#[inline]
+ 	fn drop(&mut self) {
+-		#[cfg(all(target_os = "linux", target_env = "gnu"))]
++		#[cfg(any(all(target_os = "linux", target_env = "gnu"), target_os = "android"))]
+ 		allocator::end();
+ 	}
+ }
+@@ -54,11 +54,11 @@ impl Drop for NativeWork {
+ /// after the next quiet period.
+ #[inline]
+ #[cfg_attr(
+-	not(all(target_os = "linux", target_env = "gnu")),
+-	expect(clippy::missing_const_for_fn, reason = "only the glibc build calls into the allocator")
++	not(any(all(target_os = "linux", target_env = "gnu"), target_os = "android")),
++	expect(clippy::missing_const_for_fn, reason = "only glibc and android builds call into the allocator")
+ )]
+ pub fn released() {
+-	#[cfg(all(target_os = "linux", target_env = "gnu"))]
++	#[cfg(any(all(target_os = "linux", target_env = "gnu"), target_os = "android"))]
+ 	allocator::settled();
+ }
+ 
+@@ -109,7 +109,7 @@ impl<T: napi::bindgen_prelude::ToNapiValue> napi::bindgen_prelude::ToNapiValue f
+ 	}
+ }
+ 
+-#[cfg(any(all(target_os = "linux", target_env = "gnu"), test))]
++#[cfg(any(all(target_os = "linux", target_env = "gnu"), target_os = "android", test))]
+ mod allocator {
+ 	use std::time::Duration;
+ 
+@@ -118,7 +118,7 @@ mod allocator {
+ 	/// Quiet time after the last job before trimming: long enough to skip the
+ 	/// gaps inside a burst of tool calls, short enough to trim while the agent
+ 	/// waits on the model or the user.
+-	#[cfg(all(target_os = "linux", target_env = "gnu"))]
++	#[cfg(any(all(target_os = "linux", target_env = "gnu"), target_os = "android"))]
+ 	const QUIET_PERIOD: Duration = Duration::from_secs(5);
+ 
+ 	/// Running jobs and how much finished work the last trim covered.
+@@ -200,10 +200,10 @@ mod allocator {
+ 		}
+ 	}
+ 
+-	#[cfg(all(target_os = "linux", target_env = "gnu"))]
++	#[cfg(any(all(target_os = "linux", target_env = "gnu"), target_os = "android"))]
+ 	static TRIMMER: Trimmer = Trimmer::new();
+ 
+-	#[cfg(all(target_os = "linux", target_env = "gnu"))]
++	#[cfg(any(all(target_os = "linux", target_env = "gnu"), target_os = "android"))]
+ 	pub(super) fn begin() {
+ 		static STARTED: std::sync::Once = std::sync::Once::new();
+ 		STARTED.call_once(|| {
+@@ -218,23 +218,36 @@ mod allocator {
+ 		TRIMMER.begin();
+ 	}
+ 
+-	#[cfg(all(target_os = "linux", target_env = "gnu"))]
++	#[cfg(any(all(target_os = "linux", target_env = "gnu"), target_os = "android"))]
+ 	pub(super) fn end() {
+ 		TRIMMER.end();
+ 	}
+ 
+-	#[cfg(all(target_os = "linux", target_env = "gnu"))]
++	#[cfg(any(all(target_os = "linux", target_env = "gnu"), target_os = "android"))]
+ 	pub(super) fn settled() {
+ 		TRIMMER.settled();
+ 	}
+ 
+-	#[cfg(all(target_os = "linux", target_env = "gnu"))]
++	#[cfg(target_os = "android")]
++	const M_PURGE: libc::c_int = -101;
++
++	#[cfg(target_os = "android")]
++	unsafe extern "C" {
++		fn mallopt(param: libc::c_int, value: libc::c_int) -> libc::c_int;
++	}
++
++	#[cfg(any(all(target_os = "linux", target_env = "gnu"), target_os = "android"))]
+ 	fn release_unused_pages() {
+-		// SAFETY: malloc_trim is thread-safe, accepts any padding size, and only
+-		// releases free allocator pages; live allocations remain valid.
++		// SAFETY: malloc_trim / mallopt(M_PURGE, 0) are thread-safe and only
++		// release unused allocator pages; live allocations remain valid.
++		#[cfg(all(target_os = "linux", target_env = "gnu"))]
+ 		unsafe {
+ 			libc::malloc_trim(0);
+ 		}
++		#[cfg(target_os = "android")]
++		unsafe {
++			let _ = mallopt(M_PURGE, 0);
++		}
+ 	}
+ 
+ 	#[cfg(test)]

@@ -111,18 +111,90 @@ index 30615644..63eeba97 100644
  	}
  
 diff --git a/packages/coding-agent/src/modes/controllers/event-controller.ts b/packages/coding-agent/src/modes/controllers/event-controller.ts
-index 57bb35ce..86b4b45e 100644
+index 57bb35c..c9a4a8e 100644
 --- a/packages/coding-agent/src/modes/controllers/event-controller.ts
 +++ b/packages/coding-agent/src/modes/controllers/event-controller.ts
 @@ -49,6 +49,7 @@ import type { NotificationRule } from "../../session/transcript/ttsr-notificatio
  import { PROPOSE_COMMAND_NAME } from "../../tools/details/resolve";
  import type { TodoPhase } from "../../tools/details/todo";
  import { proposeDispatchDetails } from "../../tools/resolve";
-+import { sendAndroidNotification } from "../../utils/android-helpers";
++import { flushAndroidWakeLock, retainAndroidWakeLock, sendAndroidNotification } from "../../utils/android-helpers";
  import { cfgSpeechEnabled, cfgSpeechMode } from "../../tts/settings";
  import { SpeechEnhancer } from "../../tts/speech-enhancer";
  import { vocalizer } from "../../tts/vocalizer";
-@@ -3049,6 +3050,11 @@ export class EventController {
+@@ -360,6 +361,7 @@ export class EventController {
+ 	// mid-retry blip or the final settle — only the retry lifecycle events
+ 	// (never deferred) can tell them apart.
+ 	#retryPending = false;
++	#wakeLockRelease?: () => void;
+ 	/** Next-message prediction offered as composer ghost text after a completed turn. */
+ 	readonly composerPrediction: ComposerPredictionController;
+ 	#ircExpiryTimers = new Map<string, NodeJS.Timeout>();
+@@ -589,6 +591,9 @@ export class EventController {
+ 		}
+ 		this.#ircExpiryTimers.clear();
+ 		this.#liveIrcCards.clear();
++		this.#wakeLockRelease?.();
++		this.#wakeLockRelease = undefined;
++		void flushAndroidWakeLock().catch(() => {});
+ 	}
+ 
+ 	/** Forget the current turn's tool-call bookkeeping: timeline cards, streamed-call routing, and reply blocks. */
+@@ -1422,6 +1427,7 @@ export class EventController {
+ 	}
+ 
+ 	async #handleAgentStart(_event: Extract<AgentSessionEvent, { type: "agent_start" }>): Promise<void> {
++		this.#wakeLockRelease ??= retainAndroidWakeLock();
+ 		// A loop started before the interrupt landed; that abort ends this loop
+ 		// as a plain user interrupt.
+ 		this.#stoppedWaiting = false;
+@@ -2611,23 +2617,30 @@ export class EventController {
+ 			this.ctx.clearWorking("turn");
+ 			return;
+ 		}
+-		if (stoppedWaiting) {
+-			if (!runActive) setRunStatus({ state: "idle" });
+-			await this.#finishAgentEnd(event, { interrupted: true });
+-			const running = this.ctx.session.getAsyncJobSnapshot()?.running.length ?? 0;
+-			if (running > 0) {
+-				this.ctx.showStatus(
+-					`Stopped waiting · ${running} background ${running === 1 ? "job" : "jobs"} still running (/jobs)`,
+-				);
++		try {
++			if (stoppedWaiting) {
++				if (!runActive) setRunStatus({ state: "idle" });
++				await this.#finishAgentEnd(event, { interrupted: true });
++				const running = this.ctx.session.getAsyncJobSnapshot()?.running.length ?? 0;
++				if (running > 0) {
++					this.ctx.showStatus(
++						`Stopped waiting · ${running} background ${running === 1 ? "job" : "jobs"} still running (/jobs)`,
++					);
++				}
++			} else {
++				if (!runActive) setRunStatus(this.#settledRunStatus(event));
++				await this.#finishAgentEnd(event);
++			}
++			reportProgramResume();
++			// This run may be extension-started while the main input loop remains
++			// asleep. Do not await session-idle from its own event.
++			if (this.ctx.shutdownRequested) this.ctx.requestShutdown();
++		} finally {
++			if (!this.ctx.session.isRunActive) {
++				this.#wakeLockRelease?.();
++				this.#wakeLockRelease = undefined;
+ 			}
+-		} else {
+-			if (!runActive) setRunStatus(this.#settledRunStatus(event));
+-			await this.#finishAgentEnd(event);
+ 		}
+-		reportProgramResume();
+-		// This run may be extension-started while the main input loop remains
+-		// asleep. Do not await session-idle from its own event.
+-		if (this.ctx.shutdownRequested) this.ctx.requestShutdown();
+ 	}
+ 
+ 	/**
+@@ -3049,6 +3062,11 @@ export class EventController {
  			type: "error",
  			actions: "focus",
  		});
@@ -134,7 +206,7 @@ index 57bb35ce..86b4b45e 100644
  	}
  
  	sendCompletionNotification(event: Extract<AgentSessionEvent, { type: "agent_end" }>): void {
-@@ -3074,5 +3080,8 @@ export class EventController {
+@@ -3074,5 +3092,8 @@ export class EventController {
  			type: "completion",
  			actions: "focus",
  		});
@@ -537,10 +609,10 @@ index 6ef5762e..e4409733 100644
  			const programFilesX86 = process.env["ProgramFiles(x86)"] ?? "C:\\Program Files (x86)";
 diff --git a/packages/coding-agent/src/utils/android-helpers.ts b/packages/coding-agent/src/utils/android-helpers.ts
 new file mode 100644
-index 00000000..f8636bf0
+index 0000000..18428b8
 --- /dev/null
 +++ b/packages/coding-agent/src/utils/android-helpers.ts
-@@ -0,0 +1,172 @@
+@@ -0,0 +1,225 @@
 +/**
 + * Android/Termux best-effort helpers: wake-lock, notification, OOM-score.
 + * Each operation reports its actual outcome (success/failure) and never logs
@@ -630,6 +702,59 @@ index 00000000..f8636bf0
 +	}
 +}
 +
++let wakeLockRefs = 0;
++let wakeLockHeld = false;
++let wakeLockReleaseTimer: Timer | undefined;
++const WAKE_LOCK_IDLE_GRACE_MS = 2000;
++
++/**
++ * Hold a Termux CPU wake lock across active agent runs.
++ * Coalesces concurrent retains and short idle gaps so rapid turns do not
++ * repeatedly spawn `termux-wake-lock` / `termux-wake-unlock`.
++ */
++export function retainAndroidWakeLock(): () => void {
++	if (process.platform !== "android" && !process.env.TERMUX_VERSION) return () => {};
++	if (wakeLockReleaseTimer) {
++		clearTimeout(wakeLockReleaseTimer);
++		wakeLockReleaseTimer = undefined;
++	}
++	wakeLockRefs += 1;
++	if (wakeLockRefs === 1 && !wakeLockHeld) {
++		wakeLockHeld = true;
++		void acquireWakeLock().then(res => {
++			if (!res.ok) wakeLockHeld = false;
++		});
++	}
++	let released = false;
++	return () => {
++		if (released) return;
++		released = true;
++		wakeLockRefs = Math.max(0, wakeLockRefs - 1);
++		if (wakeLockRefs === 0 && wakeLockHeld && !wakeLockReleaseTimer) {
++			wakeLockReleaseTimer = setTimeout(() => {
++				wakeLockReleaseTimer = undefined;
++				if (wakeLockRefs === 0 && wakeLockHeld) {
++					wakeLockHeld = false;
++					void releaseWakeLock();
++				}
++			}, WAKE_LOCK_IDLE_GRACE_MS);
++			wakeLockReleaseTimer.unref?.();
++		}
++	};
++}
++
++/** Cancel any pending idle release timer and release the wake lock immediately on teardown. */
++export async function flushAndroidWakeLock(): Promise<void> {
++	if (wakeLockReleaseTimer) {
++		clearTimeout(wakeLockReleaseTimer);
++		wakeLockReleaseTimer = undefined;
++	}
++	wakeLockRefs = 0;
++	if (!wakeLockHeld) return;
++	wakeLockHeld = false;
++	await releaseWakeLock();
++}
++
 +/**
 + * Post one Android status card through Termux:API.
 + *
@@ -715,10 +840,10 @@ index 00000000..f8636bf0
 +}
 diff --git a/packages/coding-agent/test/android-helpers.test.ts b/packages/coding-agent/test/android-helpers.test.ts
 new file mode 100644
-index 00000000..143a0925
+index 0000000..c81775e
 --- /dev/null
 +++ b/packages/coding-agent/test/android-helpers.test.ts
-@@ -0,0 +1,147 @@
+@@ -0,0 +1,165 @@
 +/**
 + * Android helper behaviour at the process boundary. Notification tests mock
 + * `Bun.spawn`, so running the suite on a Termux device never posts a real card.
@@ -729,8 +854,10 @@ index 00000000..143a0925
 +	adjustOomScoreAdj,
 +	androidNotificationId,
 +	clearAndroidNotification,
++	flushAndroidWakeLock,
 +	newAndroidAskNotificationId,
 +	releaseWakeLock,
++	retainAndroidWakeLock,
 +	sendAndroidNotification,
 +} from "../src/utils/android-helpers";
 +
@@ -864,6 +991,22 @@ index 00000000..143a0925
 +		expect(typeof res.ok).toBe("boolean");
 +		if (!res.ok) expect(res.error).toBeDefined();
 +		if (res.error) expect(res.error).not.toContain("ghp_");
++	});
++
++	it("coalesces concurrent retainAndroidWakeLock holders and releases on flush", async () => {
++		const calls = mockSpawn();
++		const releaseA = retainAndroidWakeLock();
++		const releaseB = retainAndroidWakeLock();
++		await Promise.resolve();
++		expect(calls).toEqual([["termux-wake-lock"]]);
++
++		releaseA();
++		await flushAndroidWakeLock();
++		expect(calls).toEqual([["termux-wake-lock"], ["termux-wake-unlock"]]);
++
++		releaseB();
++		await flushAndroidWakeLock();
++		expect(calls).toEqual([["termux-wake-lock"], ["termux-wake-unlock"]]);
 +	});
 +});
 diff --git a/packages/coding-agent/test/cli/update-cli.test.ts b/packages/coding-agent/test/cli/update-cli.test.ts
@@ -2215,3 +2358,103 @@ index c0e053dd..c4dbccf5 100644
  	} finally {
  		releaseWrite?.();
  	}
+diff --git a/packages/coding-agent/src/utils/open.ts b/packages/coding-agent/src/utils/open.ts
+index 85281db..c0afcf6 100644
+--- a/packages/coding-agent/src/utils/open.ts
++++ b/packages/coding-agent/src/utils/open.ts
+@@ -80,6 +80,25 @@ function windowsOpenerCommand(target: string): string[] {
+ 		Buffer.from(script, "utf16le").toString("base64"),
+ 	];
+ }
++function androidOpenerCommand(target: string): string[] {
++	const isUrl = URL_SCHEME_PATTERN.test(target) && !target.startsWith("file://");
++	if (isUrl) {
++		if ($which("termux-open-url")) return ["termux-open-url", target];
++		if ($which("termux-open")) return ["termux-open", target];
++		return ["xdg-open", target];
++	}
++	let localTarget = target;
++	if (target.startsWith("file://")) {
++		try {
++			localTarget = url.fileURLToPath(target);
++		} catch {
++			localTarget = target;
++		}
++	}
++	if ($which("termux-open")) return ["termux-open", localTarget];
++	return ["xdg-open", target];
++}
++
+ /** Open a URL or file path in the default browser/application. Best-effort, never throws. */
+ export function openPath(urlOrPath: string): void {
+ 	let cmd: string[];
+@@ -90,6 +109,9 @@ export function openPath(urlOrPath: string): void {
+ 		case "win32":
+ 			cmd = windowsOpenerCommand(urlOrPath);
+ 			break;
++		case "android":
++			cmd = androidOpenerCommand(urlOrPath);
++			break;
+ 		default: {
+ 			const wslPath = getExistingWslLocalPath(urlOrPath);
+ 			cmd = wslPath ? ["wslview", wslPath] : ["xdg-open", urlOrPath];
+diff --git a/packages/coding-agent/test/utils/open.test.ts b/packages/coding-agent/test/utils/open.test.ts
+index bdaa594..e02bac3 100644
+--- a/packages/coding-agent/test/utils/open.test.ts
++++ b/packages/coding-agent/test/utils/open.test.ts
+@@ -133,4 +133,34 @@ describe("openPath", () => {
+ 		expect(warnSpy.mock.calls[0]?.[1]).toMatchObject({ code: "ENOENT", target: "mailto:" });
+ 		expect(warnSpy.mock.calls[1]?.[1]).toMatchObject({ target: "C:\\notes\\a#b.html" });
+ 	});
++
++	it("routes URLs to termux-open-url and file targets to termux-open on android", () => {
++		setPlatform("android");
++		vi.spyOn(piUtils, "$which").mockImplementation(command =>
++			command === "termux-open-url" || command === "termux-open"
++				? `/data/data/com.termux/files/usr/bin/${command}`
++				: null,
++		);
++		const spawn = spySpawn();
++
++		openPath("https://example.com/auth?code=1");
++		openPath("file:///data/data/com.termux/files/home/report.html");
++		openPath("/data/data/com.termux/files/home/notes.md");
++
++		expect(spawn.cmds()).toEqual([
++			["termux-open-url", "https://example.com/auth?code=1"],
++			["termux-open", "/data/data/com.termux/files/home/report.html"],
++			["termux-open", "/data/data/com.termux/files/home/notes.md"],
++		]);
++	});
++
++	it("falls back to xdg-open on android when Termux openers are unavailable", () => {
++		setPlatform("android");
++		vi.spyOn(piUtils, "$which").mockReturnValue(null);
++		const spawn = spySpawn();
++
++		openPath("https://example.com");
++
++		expect(spawn.cmds()).toEqual([["xdg-open", "https://example.com"]]);
++	});
+ });
+diff --git a/packages/coding-agent/src/system-prompt.ts b/packages/coding-agent/src/system-prompt.ts
+index d2f6e17..5db80c0 100644
+--- a/packages/coding-agent/src/system-prompt.ts
++++ b/packages/coding-agent/src/system-prompt.ts
+@@ -250,10 +250,15 @@ function renderActiveRepoContextPrompt(activeRepoContext: ActiveRepoContext | nu
+ const SYSTEM_PROMPT_PREP_TIMEOUT_MS = 5000;
+ /** Workstation facts the model needs to pick commands and paths: platform/release and CPU architecture. */
+ function getEnvironmentInfo(): Array<{ label: string; value: string }> {
+-	return [
++	const items = [
+ 		{ label: "OS", value: `${os.platform()} ${os.release()}` },
+ 		{ label: "Arch", value: os.arch() },
+ 	];
++	if (process.platform === "android") {
++		const prefix = process.env.OMP_ANDROID_PREFIX || process.env.PREFIX || "/data/data/com.termux/files/usr";
++		items.push({ label: "Runtime", value: `Termux (PREFIX=${prefix}; Bionic/arm64, no /bin/bash or /tmp)` });
++	}
++	return items;
+ }
+ 
+ /** Discover TITLE_SYSTEM.md file for automatic session-title prompt overrides */
