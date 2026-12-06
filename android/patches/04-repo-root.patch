@@ -1,8 +1,38 @@
+diff --git s3/packages/coding-agent/src/modes/controllers/input-controller.ts.rej s3/packages/coding-agent/src/modes/controllers/input-controller.ts.rej
+deleted file mode 100644
+index 48b7160..0000000
+--- a/packages/coding-agent/src/modes/controllers/input-controller.ts.rej
++++ /dev/null
+@@ -1,24 +0,0 @@
+-diff a/packages/coding-agent/src/modes/controllers/input-controller.ts b/packages/coding-agent/src/modes/controllers/input-controller.ts	(rejected hunks)
+-@@ -3276,14 +3276,14 @@ export class InputController {
+- 			this.ctx.showStatus("Nothing to copy");
+- 			return;
+- 		}
+--		try {
+--			copyToClipboard(text);
+--			const sanitized = sanitizeText(text);
+--			const preview = sanitized.length > 30 ? `${sanitized.slice(0, 30)}...` : sanitized;
+--			this.ctx.showStatus(`${label}: ${preview}`);
+--		} catch {
+--			this.ctx.showWarning("Failed to copy to clipboard");
+--		}
+-+		const sanitized = sanitizeText(text);
+-+		const preview = sanitized.length > 30 ? `${sanitized.slice(0, 30)}...` : sanitized;
+-+		// `copyToClipboard` settles asynchronously; report the outcome instead of
+-+		// claiming success before the clipboard backend has run.
+-+		copyToClipboard(text).then(
+-+			() => this.ctx.showStatus(`${label}: ${preview}`),
+-+			() => this.ctx.showWarning("Failed to copy to clipboard"),
+-+		);
+- 	}
+- 
+- 	cycleThinkingLevel(): void {
 diff --git a/packages/coding-agent/src/task/index.ts b/packages/coding-agent/src/task/index.ts
-index 73aed5f1..892f2273 100644
+index e7c0781..0c03c5f 100644
 --- a/packages/coding-agent/src/task/index.ts
 +++ b/packages/coding-agent/src/task/index.ts
-@@ -381,6 +381,7 @@ function resolveSpawnItems(params: TaskParams): TaskItem[] {
+@@ -383,6 +383,7 @@ function resolveSpawnItems(params: TaskParams): TaskItem[] {
  	const item: TaskItem = { name: params.name, agent: params.agent, task: params.task };
  	if (params.steps !== undefined) item.steps = params.steps;
  	if ("solutionSpace" in params) item.solutionSpace = params.solutionSpace;
@@ -10,7 +40,7 @@ index 73aed5f1..892f2273 100644
  	if ("outputSchema" in params) item.outputSchema = params.outputSchema;
  	if ("schemaMode" in params) item.schemaMode = params.schemaMode;
  	if ("tools" in params) item.tools = params.tools;
-@@ -405,6 +406,11 @@ function spawnParamsFor(params: TaskParams, item: TaskItem, defaultAgent: string
+@@ -407,6 +408,11 @@ function spawnParamsFor(params: TaskParams, item: TaskItem, defaultAgent: string
  	if (item.task !== undefined) spawn.task = item.task;
  	if (item.steps !== undefined) spawn.steps = item.steps;
  	if (item.solutionSpace !== undefined) spawn.solutionSpace = item.solutionSpace;
@@ -22,7 +52,7 @@ index 73aed5f1..892f2273 100644
  	if (params.context !== undefined) spawn.context = params.context;
  	if ("outputSchema" in item) spawn.outputSchema = item.outputSchema;
  	if ("schemaMode" in item) spawn.schemaMode = item.schemaMode;
-@@ -960,7 +966,7 @@ export class TaskTool implements AgentTool<TaskToolSchemaInstance, TaskToolDetai
+@@ -961,7 +967,7 @@ export class TaskTool implements AgentTool<TaskToolSchemaInstance, TaskToolDetai
  		params: TaskParams,
  	): Pick<StructuredSubagentRequest, "isolation" | "blockedAgent" | "enableLsp" | "enableIrc" | "maxRuntimeMs"> {
  		return {
@@ -30,8 +60,8 @@ index 73aed5f1..892f2273 100644
 +			...(params.isolated === true ? { isolation: { requested: true, repoRoot: params.repoRoot } } : {}),
  			blockedAgent: this.#blockedAgent,
  			enableLsp: this.session.enableLsp ?? true,
- 			enableIrc: isIrcEnabled(this.session.settings, this.session.taskDepth ?? 0),
-@@ -1160,7 +1166,9 @@ export class TaskTool implements AgentTool<TaskToolSchemaInstance, TaskToolDetai
+ 			enableIrc: isSessionIrcEnabled(this.session),
+@@ -1182,7 +1188,9 @@ export class TaskTool implements AgentTool<TaskToolSchemaInstance, TaskToolDetai
  				try {
  					return { policy: await this.#resolveSpawnPreflight(spawn) };
  				} catch (error) {
@@ -43,7 +73,7 @@ index 73aed5f1..892f2273 100644
  			}),
  		);
 diff --git a/packages/coding-agent/src/task/isolation-runner.ts b/packages/coding-agent/src/task/isolation-runner.ts
-index 9d6c6197..ef62266b 100644
+index 9d6c619..ef62266 100644
 --- a/packages/coding-agent/src/task/isolation-runner.ts
 +++ b/packages/coding-agent/src/task/isolation-runner.ts
 @@ -151,8 +151,8 @@ export interface IsolationContext {
@@ -58,10 +88,10 @@ index 9d6c6197..ef62266b 100644
  
  /** Fingerprint of a captured delta, used to skip re-committing an unchanged workspace on release. */
 diff --git a/packages/coding-agent/src/task/structured-subagent.ts b/packages/coding-agent/src/task/structured-subagent.ts
-index 3e054af4..9b112859 100644
+index d0c5797..57cc1cc 100644
 --- a/packages/coding-agent/src/task/structured-subagent.ts
 +++ b/packages/coding-agent/src/task/structured-subagent.ts
-@@ -120,6 +120,7 @@ export interface StructuredSubagentIsolationControls {
+@@ -112,6 +112,7 @@ export interface StructuredSubagentIsolationControls {
  	requested?: boolean;
  	merge?: "patch" | "branch";
  	apply?: boolean;
@@ -69,7 +99,7 @@ index 3e054af4..9b112859 100644
  }
  
  /** Identity and presentation metadata supplied by the calling surface. */
-@@ -233,6 +234,7 @@ export interface EffectiveSubagentPolicy {
+@@ -225,6 +226,7 @@ export interface EffectiveSubagentPolicy {
  	schema: StructuredSubagentSchemaResolution;
  	planMode: boolean;
  	isIsolated: boolean;
@@ -77,7 +107,7 @@ index 3e054af4..9b112859 100644
  	mergeMode: "patch" | "branch";
  	applyChanges: boolean;
  	enableLsp: boolean;
-@@ -346,7 +348,10 @@ function assertPlanControlsAllowed(request: StructuredSubagentRequest, planMode:
+@@ -338,7 +340,10 @@ function assertPlanControlsAllowed(request: StructuredSubagentRequest, planMode:
  	const isolation = request.isolation;
  	if (
  		isolation &&
@@ -89,7 +119,7 @@ index 3e054af4..9b112859 100644
  	) {
  		throw new StructuredSubagentError(
  			"preflight",
-@@ -624,6 +629,7 @@ export async function resolveEffectiveSubagentPolicy(
+@@ -616,6 +621,7 @@ export async function resolveEffectiveSubagentPolicy(
  		schema,
  		planMode,
  		isIsolated,
@@ -97,7 +127,7 @@ index 3e054af4..9b112859 100644
  		mergeMode: request.isolation?.merge ?? cfgTaskIsolationMerge.get(request.session.settings),
  		applyChanges:
  			request.isolation?.apply ??
-@@ -1028,7 +1034,7 @@ export async function runStructuredSubagent(request: StructuredSubagentRequest):
+@@ -1027,7 +1033,7 @@ export async function runStructuredSubagent(request: StructuredSubagentRequest):
  		let isolationContext: IsolationContext | null = null;
  		if (policy.isIsolated) {
  			try {
@@ -107,7 +137,7 @@ index 3e054af4..9b112859 100644
  				const message = error instanceof Error ? error.message : String(error);
  				throw new StructuredSubagentError(
 diff --git a/packages/coding-agent/src/task/task-details.ts b/packages/coding-agent/src/task/task-details.ts
-index fc669581..48db24c9 100644
+index fc66958..48db24c 100644
 --- a/packages/coding-agent/src/task/task-details.ts
 +++ b/packages/coding-agent/src/task/task-details.ts
 @@ -97,6 +97,8 @@ export interface TaskItem {
@@ -129,10 +159,10 @@ index fc669581..48db24c9 100644
  
  /**
 diff --git a/packages/coding-agent/src/task/types.ts b/packages/coding-agent/src/task/types.ts
-index 11c66e6d..7087141c 100644
+index d520dac..eaf3853 100644
 --- a/packages/coding-agent/src/task/types.ts
 +++ b/packages/coding-agent/src/task/types.ts
-@@ -61,6 +61,7 @@ export const taskItemSchema = type({
+@@ -62,6 +62,7 @@ export const taskItemSchema = type({
  	agent: "string = 'task'",
  	task: "string",
  	solutionSpace: "string",
@@ -140,7 +170,7 @@ index 11c66e6d..7087141c 100644
  	"outputSchema?": outputSchemaInputSchema,
  	"schemaMode?": '"permissive" | "strict"',
  	"tools?": "string[]",
-@@ -71,6 +72,7 @@ const taskItemSchemaIsolated = type({
+@@ -72,6 +73,7 @@ const taskItemSchemaIsolated = type({
  	agent: "string = 'task'",
  	task: "string",
  	solutionSpace: "string",
@@ -148,7 +178,7 @@ index 11c66e6d..7087141c 100644
  	"outputSchema?": outputSchemaInputSchema,
  	"schemaMode?": '"permissive" | "strict"',
  	"tools?": "string[]",
-@@ -83,6 +85,7 @@ export const taskSchema = type({
+@@ -84,6 +86,7 @@ export const taskSchema = type({
  	agent: "string = 'task'",
  	task: "string",
  	solutionSpace: "string",
@@ -156,7 +186,7 @@ index 11c66e6d..7087141c 100644
  	"outputSchema?": outputSchemaInputSchema,
  	"schemaMode?": '"permissive" | "strict"',
  	"tools?": "string[]",
-@@ -94,6 +97,7 @@ const taskSchemaNoIsolation = type({
+@@ -95,6 +98,7 @@ const taskSchemaNoIsolation = type({
  	agent: "string = 'task'",
  	task: "string",
  	solutionSpace: "string",
@@ -164,7 +194,7 @@ index 11c66e6d..7087141c 100644
  	"outputSchema?": outputSchemaInputSchema,
  	"schemaMode?": '"permissive" | "strict"',
  	"tools?": "string[]",
-@@ -155,6 +159,11 @@ function createTaskSchema(options: {
+@@ -156,6 +160,11 @@ function createTaskSchema(options: {
  }): BaseType {
  	const agent = taskAgentSchemaRule(options.defaultAgent);
  	const taskFields = options.steps ? { steps: "string[]" } : { task: "string" };
@@ -176,7 +206,7 @@ index 11c66e6d..7087141c 100644
  	const effortField = options.effortEnabled ? { "effort?": effortRule } : {};
  	const schemaFields = options.structured
  		? { "outputSchema?": outputSchemaInputSchema, "schemaMode?": '"permissive" | "strict"' }
-@@ -171,6 +180,7 @@ function createTaskSchema(options: {
+@@ -172,6 +181,7 @@ function createTaskSchema(options: {
  				"name?": "string",
  				agent,
  				...taskFields,
@@ -184,7 +214,7 @@ index 11c66e6d..7087141c 100644
  				solutionSpace: "string",
  				...effortField,
  				...schemaFields,
-@@ -191,6 +201,7 @@ function createTaskSchema(options: {
+@@ -192,6 +202,7 @@ function createTaskSchema(options: {
  			"name?": "string",
  			agent,
  			...taskFields,
@@ -192,7 +222,7 @@ index 11c66e6d..7087141c 100644
  			solutionSpace: "string",
  			...effortField,
  			...schemaFields,
-@@ -211,6 +222,7 @@ function createTaskSchema(options: {
+@@ -212,6 +223,7 @@ function createTaskSchema(options: {
  			"name?": "string",
  			agent,
  			...taskFields,
@@ -200,7 +230,7 @@ index 11c66e6d..7087141c 100644
  			solutionSpace: "string",
  			...effortField,
  			...schemaFields,
-@@ -224,6 +236,7 @@ function createTaskSchema(options: {
+@@ -225,6 +237,7 @@ function createTaskSchema(options: {
  		"name?": "string",
  		agent,
  		...taskFields,
@@ -209,7 +239,7 @@ index 11c66e6d..7087141c 100644
  		...effortField,
  		...schemaFields,
 diff --git a/packages/coding-agent/src/task/worktree.ts b/packages/coding-agent/src/task/worktree.ts
-index ca77a3d0..d1aa25d3 100644
+index ca77a3d..d1aa25d 100644
 --- a/packages/coding-agent/src/task/worktree.ts
 +++ b/packages/coding-agent/src/task/worktree.ts
 @@ -52,23 +52,41 @@ export interface WorktreeBaseline {
@@ -270,9 +300,9 @@ index ca77a3d0..d1aa25d3 100644
  	const sourceCommonDir = vcs.requireGit(repoRoot).info().commonDir;
  	const baseDir = taskIsolationBaseDir(repoRoot, id);
  	const mergedDir = path.join(baseDir, TASK_ISOLATION_MOUNT_DIR);
-diff --git a/packages/coding-agent/test/repo-root-isolation.test.ts b/packages/coding-agent/test/repo-root-isolation.test.ts
+diff --git s4/packages/coding-agent/test/repo-root-isolation.test.ts s4/packages/coding-agent/test/repo-root-isolation.test.ts
 new file mode 100644
-index 00000000..c71b3bd9
+index 0000000..c71b3bd
 --- /dev/null
 +++ b/packages/coding-agent/test/repo-root-isolation.test.ts
 @@ -0,0 +1,36 @@

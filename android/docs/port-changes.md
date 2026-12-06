@@ -52,8 +52,8 @@ because its hunks are written against the port result. The sync workflow
 applies the queue in CI. Release workflows apply it again, idempotently, after
 they check out the immutable release tag.
 
-Current port target: upstream oh-my-pi **19.3.0**, commit
-`828ffec8b1250c7da95df78d6ce27857ae9a8df7`. 19.1.0 renamed the crate
+Current port target: upstream oh-my-pi **19.4.7**, commit
+`56cc1ebf50960589f411d4214a54b97a544677c9`. 19.1.0 renamed the crate
 directories (`pi-natives`/`pi-shell`/`pi-builtins`/`pi-vfs` to
 `natives`/`shell`/`builtins`/`vfs`, packages `omp-*`) and moved the published
 installer to `scripts/install.sh`; the queue and the helper scripts resolve the
@@ -67,12 +67,12 @@ auditable on every refresh:
 
 | layer | files | added | removed | new files |
 |---|---|---|---|---|
-| `01-bionic-rust.patch` | 28 | 529 | 185 | 0 |
-| `02-native-ipc.patch` | 7 | 549 | 38 | 0 |
-| `03-termux-api.patch` | 23 | 1707 | 117 | 5 |
-| `04-repo-root.patch` | 7 | 99 | 13 | 1 |
+| `01-bionic-rust.patch` | 30 | 617 | 202 | 0 |
+| `02-native-ipc.patch` | 7 | 550 | 38 | 0 |
+| `03-termux-api.patch` | 26 | 1865 | 125 | 6 |
+| `04-repo-root.patch` | 8 | 98 | 36 | 1 |
 | `05-android-motion.patch` | 1 | 5 | 1 | 0 |
-| `90-isolation-retained.patch` | 37 | 5028 | 175 | 7 |
+| `90-isolation-retained.patch` | 37 | 5033 | 171 | 7 |
 
 `04` is repoRoot only, and `90` is the diff from the standard result to the
 full tree, so the standard profile stays self-contained: no file in `04` may

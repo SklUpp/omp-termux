@@ -1,5 +1,5 @@
 diff --git a/packages/coding-agent/src/cli/update-cli.ts b/packages/coding-agent/src/cli/update-cli.ts
-index 9a25f4ad..8196c8e8 100644
+index 9a25f4a..8196c8e 100644
 --- a/packages/coding-agent/src/cli/update-cli.ts
 +++ b/packages/coding-agent/src/cli/update-cli.ts
 @@ -2284,6 +2284,54 @@ async function runManagedUpdate(
@@ -69,10 +69,10 @@ index 9a25f4ad..8196c8e8 100644
  	const manager = ompPath ? await managedInstallName(ompPath) : undefined;
  	if (manager) {
 diff --git a/packages/coding-agent/src/main.ts b/packages/coding-agent/src/main.ts
-index 9d2e1df8..44205282 100644
+index 1597827..062e25a 100644
 --- a/packages/coding-agent/src/main.ts
 +++ b/packages/coding-agent/src/main.ts
-@@ -291,6 +291,12 @@ async function checkForNewVersion(currentVersion: string): Promise<string | unde
+@@ -298,6 +298,12 @@ async function checkForNewVersion(currentVersion: string): Promise<string | unde
  	if (!cfgStartupCheckUpdate.get(settings) && !cfgUpdateAuto.get(settings)) {
  		return;
  	}
@@ -86,10 +86,10 @@ index 9d2e1df8..44205282 100644
  		// Checkouts update through git and a manager (Tern) updates its own omp.
  		if (isSourceCheckout() || (await managedInstallName(process.execPath))) return;
 diff --git a/packages/coding-agent/src/modes/controllers/command-controller.ts b/packages/coding-agent/src/modes/controllers/command-controller.ts
-index 30615644..63eeba97 100644
+index 6fc65df..22af1d5 100644
 --- a/packages/coding-agent/src/modes/controllers/command-controller.ts
 +++ b/packages/coding-agent/src/modes/controllers/command-controller.ts
-@@ -487,12 +487,15 @@ export class CommandController {
+@@ -503,12 +503,15 @@ export class CommandController {
  				this.ctx.showError("Advisor has no history yet.");
  				return;
  			}
@@ -215,38 +215,41 @@ index 57bb35c..c9a4a8e 100644
 +		void sendAndroidNotification("omp", "Complete").catch(() => {});
  	}
  }
-diff --git a/packages/coding-agent/src/modes/controllers/input-controller.ts b/packages/coding-agent/src/modes/controllers/input-controller.ts
-index c4721d30..a7527f09 100644
---- a/packages/coding-agent/src/modes/controllers/input-controller.ts
-+++ b/packages/coding-agent/src/modes/controllers/input-controller.ts
-@@ -3276,14 +3276,14 @@ export class InputController {
- 			this.ctx.showStatus("Nothing to copy");
- 			return;
- 		}
--		try {
--			copyToClipboard(text);
--			const sanitized = sanitizeText(text);
--			const preview = sanitized.length > 30 ? `${sanitized.slice(0, 30)}...` : sanitized;
--			this.ctx.showStatus(`${label}: ${preview}`);
--		} catch {
--			this.ctx.showWarning("Failed to copy to clipboard");
--		}
-+		const sanitized = sanitizeText(text);
-+		const preview = sanitized.length > 30 ? `${sanitized.slice(0, 30)}...` : sanitized;
-+		// `copyToClipboard` settles asynchronously; report the outcome instead of
-+		// claiming success before the clipboard backend has run.
-+		copyToClipboard(text).then(
-+			() => this.ctx.showStatus(`${label}: ${preview}`),
-+			() => this.ctx.showWarning("Failed to copy to clipboard"),
-+		);
- 	}
- 
- 	cycleThinkingLevel(): void {
+diff --git s3/packages/coding-agent/src/modes/controllers/input-controller.ts.rej s3/packages/coding-agent/src/modes/controllers/input-controller.ts.rej
+new file mode 100644
+index 0000000..48b7160
+--- /dev/null
++++ b/packages/coding-agent/src/modes/controllers/input-controller.ts.rej
+@@ -0,0 +1,24 @@
++diff a/packages/coding-agent/src/modes/controllers/input-controller.ts b/packages/coding-agent/src/modes/controllers/input-controller.ts	(rejected hunks)
++@@ -3276,14 +3276,14 @@ export class InputController {
++ 			this.ctx.showStatus("Nothing to copy");
++ 			return;
++ 		}
++-		try {
++-			copyToClipboard(text);
++-			const sanitized = sanitizeText(text);
++-			const preview = sanitized.length > 30 ? `${sanitized.slice(0, 30)}...` : sanitized;
++-			this.ctx.showStatus(`${label}: ${preview}`);
++-		} catch {
++-			this.ctx.showWarning("Failed to copy to clipboard");
++-		}
+++		const sanitized = sanitizeText(text);
+++		const preview = sanitized.length > 30 ? `${sanitized.slice(0, 30)}...` : sanitized;
+++		// `copyToClipboard` settles asynchronously; report the outcome instead of
+++		// claiming success before the clipboard backend has run.
+++		copyToClipboard(text).then(
+++			() => this.ctx.showStatus(`${label}: ${preview}`),
+++			() => this.ctx.showWarning("Failed to copy to clipboard"),
+++		);
++ 	}
++ 
++ 	cycleThinkingLevel(): void {
 diff --git a/packages/coding-agent/src/modes/controllers/selector-controller.ts b/packages/coding-agent/src/modes/controllers/selector-controller.ts
-index 6752989e..8eb8b668 100644
+index 614fd2f..d220791 100644
 --- a/packages/coding-agent/src/modes/controllers/selector-controller.ts
 +++ b/packages/coding-agent/src/modes/controllers/selector-controller.ts
-@@ -1785,8 +1785,10 @@ export class SelectorController {
+@@ -1871,8 +1871,10 @@ export class SelectorController {
  									this.ctx.showStatus("Nothing to copy in that item");
  									return;
  								}
@@ -260,7 +263,7 @@ index 6752989e..8eb8b668 100644
  							onOpen: (href, label) => {
  								done();
 diff --git a/packages/coding-agent/src/modes/controllers/todo-command-controller.ts b/packages/coding-agent/src/modes/controllers/todo-command-controller.ts
-index ff063dc5..7c4e0404 100644
+index ff063dc..7c4e040 100644
 --- a/packages/coding-agent/src/modes/controllers/todo-command-controller.ts
 +++ b/packages/coding-agent/src/modes/controllers/todo-command-controller.ts
 @@ -134,12 +134,10 @@ export class TodoCommandController {
@@ -281,7 +284,7 @@ index ff063dc5..7c4e0404 100644
  
  	#resolveTodoPath(rest: string): string {
 diff --git a/packages/coding-agent/src/slash-commands/builtin-collaboration.ts b/packages/coding-agent/src/slash-commands/builtin-collaboration.ts
-index 574c856a..9a78aa9e 100644
+index 574c856..9a78aa9 100644
 --- a/packages/coding-agent/src/slash-commands/builtin-collaboration.ts
 +++ b/packages/coding-agent/src/slash-commands/builtin-collaboration.ts
 @@ -509,6 +509,17 @@ export const BUILTIN_COLLABORATION_SLASH_COMMANDS: ReadonlyArray<SlashCommandSpe
@@ -323,11 +326,32 @@ index 574c856a..9a78aa9e 100644
  					ctx.showStatus(target.status);
  				} else ctx.showStatus(target ?? "Usage: /copy [code|cmd|link|local]");
  			}
+diff --git a/packages/coding-agent/src/system-prompt.ts b/packages/coding-agent/src/system-prompt.ts
+index 268a383..441c234 100644
+--- a/packages/coding-agent/src/system-prompt.ts
++++ b/packages/coding-agent/src/system-prompt.ts
+@@ -249,10 +249,15 @@ function renderActiveRepoContextPrompt(activeRepoContext: ActiveRepoContext | nu
+ const SYSTEM_PROMPT_PREP_TIMEOUT_MS = 5000;
+ /** Workstation facts the model needs to pick commands and paths: platform/release and CPU architecture. */
+ function getEnvironmentInfo(): Array<{ label: string; value: string }> {
+-	return [
++	const items = [
+ 		{ label: "OS", value: `${os.platform()} ${os.release()}` },
+ 		{ label: "Arch", value: os.arch() },
+ 	];
++	if (process.platform === "android") {
++		const prefix = process.env.OMP_ANDROID_PREFIX || process.env.PREFIX || "/data/data/com.termux/files/usr";
++		items.push({ label: "Runtime", value: `Termux (PREFIX=${prefix}; Bionic/arm64, no /bin/bash or /tmp)` });
++	}
++	return items;
+ }
+ 
+ /** Discover TITLE_SYSTEM.md file for automatic session-title prompt overrides */
 diff --git a/packages/coding-agent/src/tools/ask.ts b/packages/coding-agent/src/tools/ask.ts
-index 9645bda6..32084ade 100644
+index 377efa5..e02c2ac 100644
 --- a/packages/coding-agent/src/tools/ask.ts
 +++ b/packages/coding-agent/src/tools/ask.ts
-@@ -58,6 +58,12 @@ import askBooldeckInvalidTemplate from "../prompts/tools/ask-booldeck-invalid.md
+@@ -59,6 +59,12 @@ import askBooldeckInvalidTemplate from "../prompts/tools/ask-booldeck-invalid.md
  import { renderAttachmentSourceNotice } from "../session/attachment-source-notice";
  import { cfgSpeechEnabled } from "../tts/settings";
  import { vocalizer } from "../tts/vocalizer";
@@ -340,7 +364,7 @@ index 9645bda6..32084ade 100644
  import { describeAttachedImagesForTextModel, shouldDescribeImagesForTextModel } from "../utils/image-vision-fallback";
  import type { ToolSession } from ".";
  import { ToolAbortError } from "./tool-errors";
-@@ -510,8 +516,12 @@ export class AskTool implements AgentTool<typeof askSchema, AskToolDetails> {
+@@ -516,8 +522,12 @@ export class AskTool implements AgentTool<typeof askSchema, AskToolDetails>, Fil
  		return (session.canPromptUser ?? session.hasUI) || session.advertiseHeadlessAsk ? new AskTool(session) : null;
  	}
  
@@ -355,7 +379,7 @@ index 9645bda6..32084ade 100644
  		if (!this.session.hasUI) return;
  		const method = cfgAskNotify.get(this.session.settings);
  		if (method === "off") return;
-@@ -522,6 +532,10 @@ export class AskTool implements AgentTool<typeof askSchema, AskToolDetails> {
+@@ -528,6 +538,10 @@ export class AskTool implements AgentTool<typeof askSchema, AskToolDetails>, Fil
  			urgency: "normal",
  			actions: "focus",
  		});
@@ -366,7 +390,7 @@ index 9645bda6..32084ade 100644
  	}
  
  	async #answerImageBlocks(
-@@ -648,67 +662,83 @@ export class AskTool implements AgentTool<typeof askSchema, AskToolDetails> {
+@@ -656,67 +670,83 @@ export class AskTool implements AgentTool<typeof askSchema, AskToolDetails>, Fil
  			throw new ToolAbortError("Ask tool was cancelled by the user");
  		};
  
@@ -506,7 +530,7 @@ index 9645bda6..32084ade 100644
  	}
  }
 diff --git a/packages/coding-agent/src/tools/browser/launch.ts b/packages/coding-agent/src/tools/browser/launch.ts
-index 6ef5762e..e4409733 100644
+index c916bd4..e42d9f6 100644
 --- a/packages/coding-agent/src/tools/browser/launch.ts
 +++ b/packages/coding-agent/src/tools/browser/launch.ts
 @@ -386,8 +386,11 @@ async function loadBrowsers(): Promise<typeof BrowsersNs> {
@@ -607,7 +631,7 @@ index 6ef5762e..e4409733 100644
  		case "win32": {
  			const programFiles = process.env.ProgramFiles ?? "C:\\Program Files";
  			const programFilesX86 = process.env["ProgramFiles(x86)"] ?? "C:\\Program Files (x86)";
-diff --git a/packages/coding-agent/src/utils/android-helpers.ts b/packages/coding-agent/src/utils/android-helpers.ts
+diff --git s3/packages/coding-agent/src/utils/android-helpers.ts s3/packages/coding-agent/src/utils/android-helpers.ts
 new file mode 100644
 index 0000000..18428b8
 --- /dev/null
@@ -838,7 +862,140 @@ index 0000000..18428b8
 +	}
 +	return { ok: false, error: "OOM adjust not available or denied" };
 +}
-diff --git a/packages/coding-agent/test/android-helpers.test.ts b/packages/coding-agent/test/android-helpers.test.ts
+diff --git a/packages/coding-agent/src/utils/clipboard.ts b/packages/coding-agent/src/utils/clipboard.ts
+index a35a356..1182b96 100644
+--- a/packages/coding-agent/src/utils/clipboard.ts
++++ b/packages/coding-agent/src/utils/clipboard.ts
+@@ -143,9 +143,11 @@ export async function copyToClipboard(
+ 	options?: { terminalOnly?: boolean; passthrough?: boolean; html?: string; richText?: string },
+ ): Promise<void> {
+ 	const rich = options?.html !== undefined || options?.richText !== undefined;
+-	if (!rich) copyThroughTerminal(text, options);
++	let delivered = !rich && copyThroughTerminal(text, options);
+ 	// A selection made over SSH belongs to the client, never to a desktop on the server.
+-	if (!options?.terminalOnly) await copyNatively(text);
++	if (!options?.terminalOnly) {
++		delivered = (await copyNatively(text, delivered)) || delivered;
++	}
+ 	if (rich) copyThroughTerminal(text, options);
+ }
+ 
+@@ -161,8 +163,9 @@ const OSC5522_CHUNK = 3072;
+ function copyThroughTerminal(
+ 	text: string,
+ 	options?: { passthrough?: boolean; html?: string; richText?: string },
+-): void {
+-	if (!process.stdout.isTTY) return;
++): boolean {
++	let delivered = false;
++	if (!process.stdout.isTTY) return delivered;
+ 	let osc = `\x1b]52;c;${Buffer.from(text).toString("base64")}\x07`;
+ 	if (options?.html !== undefined || options?.richText !== undefined) {
+ 		osc += "\x1b]5522;type=write\x07";
+@@ -183,12 +186,15 @@ function copyThroughTerminal(
+ 	const driver = options?.passthrough ? activeTerminalDriver() : null;
+ 	const wrapped = driver?.passthrough(osc) ?? osc;
+ 	// tmux may accept OSC 52 into its paste buffer even when passthrough is disabled.
+-	writeTerminalSequence(wrapped !== osc && driver?.capabilities.multiplexer === "tmux" ? osc + wrapped : wrapped);
++	delivered = writeTerminalSequence(
++		wrapped !== osc && driver?.capabilities.multiplexer === "tmux" ? osc + wrapped : wrapped,
++	);
++	return delivered;
+ }
+ 
+ /** The native half of {@link copyToClipboard}: best effort, for local sessions. */
+-async function copyNatively(text: string): Promise<void> {
+-	// Keep pbcopy, document-header writes, and native fallbacks in invocation order.
++async function copyNatively(text: string, alreadyDelivered = false): Promise<boolean> {
++	let delivered = alreadyDelivered;
+ 	let releaseWrite: (() => void) | undefined;
+ 	if (process.platform === "darwin") {
+ 		const previousWrite = macClipboardWrite;
+@@ -203,9 +209,13 @@ async function copyNatively(text: string): Promise<void> {
+ 		if (process.env.TERMUX_VERSION) {
+ 			try {
+ 				await spawnCapture(["termux-clipboard-set"], { input: text, timeoutMs: 5000 });
+-				return;
+-			} catch {
+-				// Fall through to native
++				delivered = true;
++				return true;
++			} catch (error) {
++				logger.warn("clipboard: termux-clipboard-set failed; trying native bridge", {
++					error: String(error),
++				});
++				// Fall through to native.
+ 			}
+ 		}
+ 		// macOS: prefer `pbcopy` over the in-process AppKit write, mirroring the
+@@ -231,15 +241,22 @@ async function copyNatively(text: string): Promise<void> {
+ 					timeoutMs: 5000,
+ 					env: { ...process.env, LANG: "en_US.UTF-8", LC_ALL: "en_US.UTF-8" },
+ 				});
+-				return;
+-			} catch {
++				delivered = true;
++				return true;
++			} catch (error) {
++				logger.warn("clipboard: pbcopy failed; trying native bridge", { error: String(error) });
+ 				// Fall through to native.
+ 			}
+ 		}
+ 
+ 		await nativeCopyToClipboard(text);
+-	} catch {
+-		// Ignore — clipboard copy is best-effort
++		return true;
++	} catch (error) {
++		if (!delivered) {
++			throw error instanceof Error ? error : new Error(`clipboard copy failed: ${String(error)}`);
++		}
++		logger.warn("clipboard: copy failed after OSC 52 was emitted", { error: String(error) });
++		return delivered;
+ 	} finally {
+ 		releaseWrite?.();
+ 	}
+diff --git a/packages/coding-agent/src/utils/open.ts b/packages/coding-agent/src/utils/open.ts
+index 85281db..c0afcf6 100644
+--- a/packages/coding-agent/src/utils/open.ts
++++ b/packages/coding-agent/src/utils/open.ts
+@@ -80,6 +80,25 @@ function windowsOpenerCommand(target: string): string[] {
+ 		Buffer.from(script, "utf16le").toString("base64"),
+ 	];
+ }
++function androidOpenerCommand(target: string): string[] {
++	const isUrl = URL_SCHEME_PATTERN.test(target) && !target.startsWith("file://");
++	if (isUrl) {
++		if ($which("termux-open-url")) return ["termux-open-url", target];
++		if ($which("termux-open")) return ["termux-open", target];
++		return ["xdg-open", target];
++	}
++	let localTarget = target;
++	if (target.startsWith("file://")) {
++		try {
++			localTarget = url.fileURLToPath(target);
++		} catch {
++			localTarget = target;
++		}
++	}
++	if ($which("termux-open")) return ["termux-open", localTarget];
++	return ["xdg-open", target];
++}
++
+ /** Open a URL or file path in the default browser/application. Best-effort, never throws. */
+ export function openPath(urlOrPath: string): void {
+ 	let cmd: string[];
+@@ -90,6 +109,9 @@ export function openPath(urlOrPath: string): void {
+ 		case "win32":
+ 			cmd = windowsOpenerCommand(urlOrPath);
+ 			break;
++		case "android":
++			cmd = androidOpenerCommand(urlOrPath);
++			break;
+ 		default: {
+ 			const wslPath = getExistingWslLocalPath(urlOrPath);
+ 			cmd = wslPath ? ["wslview", wslPath] : ["xdg-open", urlOrPath];
+diff --git s3/packages/coding-agent/test/android-helpers.test.ts s3/packages/coding-agent/test/android-helpers.test.ts
 new file mode 100644
 index 0000000..c81775e
 --- /dev/null
@@ -1010,7 +1167,7 @@ index 0000000..c81775e
 +	});
 +});
 diff --git a/packages/coding-agent/test/cli/update-cli.test.ts b/packages/coding-agent/test/cli/update-cli.test.ts
-index 29eeb61f..3bd4a19f 100644
+index 29eeb61..3bd4a19 100644
 --- a/packages/coding-agent/test/cli/update-cli.test.ts
 +++ b/packages/coding-agent/test/cli/update-cli.test.ts
 @@ -1,11 +1,16 @@
@@ -1112,7 +1269,7 @@ index 29eeb61f..3bd4a19f 100644
 +	});
 +});
 diff --git a/packages/coding-agent/test/fixtures/browser-executable-probe.ts b/packages/coding-agent/test/fixtures/browser-executable-probe.ts
-index 497d309c..f2159162 100644
+index 497d309..f215916 100644
 --- a/packages/coding-agent/test/fixtures/browser-executable-probe.ts
 +++ b/packages/coding-agent/test/fixtures/browser-executable-probe.ts
 @@ -9,7 +9,7 @@ import {
@@ -1125,7 +1282,7 @@ index 497d309c..f2159162 100644
  	spyOn(os, "platform").mockReturnValue(platform);
  } else if (platform) {
 diff --git a/packages/coding-agent/test/fixtures/clipboard-worker-copy.ts b/packages/coding-agent/test/fixtures/clipboard-worker-copy.ts
-index 98ca39a8..a2dc6d1a 100644
+index 98ca39a..a2dc6d1 100644
 --- a/packages/coding-agent/test/fixtures/clipboard-worker-copy.ts
 +++ b/packages/coding-agent/test/fixtures/clipboard-worker-copy.ts
 @@ -7,19 +7,37 @@ import { copyToClipboard } from "@oh-my-pi/pi-coding-agent/utils/clipboard";
@@ -1169,9 +1326,9 @@ index 98ca39a8..a2dc6d1a 100644
 +		error: error instanceof Error ? error.message : String(error),
 +	});
 +}
-diff --git a/packages/coding-agent/test/generator-android.test.ts b/packages/coding-agent/test/generator-android.test.ts
+diff --git s3/packages/coding-agent/test/generator-android.test.ts s3/packages/coding-agent/test/generator-android.test.ts
 new file mode 100644
-index 00000000..b27275e2
+index 0000000..b27275e
 --- /dev/null
 +++ b/packages/coding-agent/test/generator-android.test.ts
 @@ -0,0 +1,209 @@
@@ -1385,7 +1542,7 @@ index 00000000..b27275e2
 +	});
 +});
 diff --git a/packages/coding-agent/test/slash-commands/copy.test.ts b/packages/coding-agent/test/slash-commands/copy.test.ts
-index d40ecd2..bd9fc92 100644
+index 7717cbd..8bc95a0 100644
 --- a/packages/coding-agent/test/slash-commands/copy.test.ts
 +++ b/packages/coding-agent/test/slash-commands/copy.test.ts
 @@ -75,6 +75,15 @@ describe("/copy slash command", () => {
@@ -1404,9 +1561,9 @@ index d40ecd2..bd9fc92 100644
  	it("creates and copies the session's local:// directory with /copy local", async () => {
  		using tempDir = TempDir.createSync("@pi-copy-local-");
  		const localRoot = path.join(tempDir.path(), "session", "local");
-diff --git a/packages/coding-agent/test/termux-notifications.test.ts b/packages/coding-agent/test/termux-notifications.test.ts
+diff --git s3/packages/coding-agent/test/termux-notifications.test.ts s3/packages/coding-agent/test/termux-notifications.test.ts
 new file mode 100644
-index 00000000..b56d3dab
+index 0000000..b56d3da
 --- /dev/null
 +++ b/packages/coding-agent/test/termux-notifications.test.ts
 @@ -0,0 +1,501 @@
@@ -1911,9 +2068,9 @@ index 00000000..b56d3dab
 +		expect(calls).toEqual([["termux-notification-remove", statusId]]);
 +	});
 +});
-diff --git a/packages/coding-agent/test/tools/browser-android-chromium.test.ts b/packages/coding-agent/test/tools/browser-android-chromium.test.ts
+diff --git s3/packages/coding-agent/test/tools/browser-android-chromium.test.ts s3/packages/coding-agent/test/tools/browser-android-chromium.test.ts
 new file mode 100644
-index 00000000..7720ed17
+index 0000000..7720ed1
 --- /dev/null
 +++ b/packages/coding-agent/test/tools/browser-android-chromium.test.ts
 @@ -0,0 +1,151 @@
@@ -2069,7 +2226,7 @@ index 00000000..7720ed17
 +	});
 +});
 diff --git a/packages/coding-agent/test/utils/clipboard-osc52.test.ts b/packages/coding-agent/test/utils/clipboard-osc52.test.ts
-index b0a404e8..deeaaf8d 100644
+index b0a404e..deeaaf8 100644
 --- a/packages/coding-agent/test/utils/clipboard-osc52.test.ts
 +++ b/packages/coding-agent/test/utils/clipboard-osc52.test.ts
 @@ -74,6 +74,7 @@ describe("copyToClipboard OSC 52 routing", () => {
@@ -2106,7 +2263,7 @@ index b0a404e8..deeaaf8d 100644
 +	});
  });
 diff --git a/packages/coding-agent/test/utils/clipboard.test.ts b/packages/coding-agent/test/utils/clipboard.test.ts
-index 36edb6b5..8d2c6d55 100644
+index 36edb6b..8d2c6d5 100644
 --- a/packages/coding-agent/test/utils/clipboard.test.ts
 +++ b/packages/coding-agent/test/utils/clipboard.test.ts
 @@ -1,5 +1,6 @@
@@ -2229,175 +2386,6 @@ index 36edb6b5..8d2c6d55 100644
  describe("readMacFileUrlsFromClipboard", () => {
  	it("returns an empty list on non-darwin platforms without spawning osascript", async () => {
  		on("linux");
-diff --git a/packages/tui/src/driver/session.ts b/packages/tui/src/driver/session.ts
-index 279a79c7..e8ef0835 100644
---- a/packages/tui/src/driver/session.ts
-+++ b/packages/tui/src/driver/session.ts
-@@ -67,13 +67,15 @@ export function terminalCapabilities(): TerminalCapabilities {
-  * Write an out-of-band escape sequence: through the running driver, else
-  * straight to stdout (best-effort; a closed stdout never throws into the
-  * caller). A worker thread cannot reach the main thread's driver and would
-- * write around its frames, so off the main thread nothing is written.
-+ * write around its frames, so off the main thread nothing is written. Returns
-+ * whether the sequence reached an output path: `true` means emitted, not that
-+ * the terminal honored it.
-  */
--export function writeTerminalSequence(data: string): void {
--	if (!Bun.isMainThread) return;
-+export function writeTerminalSequence(data: string): boolean {
-+	if (!Bun.isMainThread) return false;
- 	if (active) {
- 		active.writeRaw(data);
--		return;
-+		return true;
- 	}
- 	// An `error` listener keeps EPIPE/EIO on a closed stdout from crashing the process.
- 	if (!stdoutErrorsHandled) {
-@@ -82,8 +84,10 @@ export function writeTerminalSequence(data: string): void {
- 	}
- 	try {
- 		process.stdout.write(data);
-+		return true;
- 	} catch {
--		// Best-effort.
-+		// Best-effort: a closed stdout must not fail the caller.
-+		return false;
- 	}
- }
- 
-diff --git a/packages/coding-agent/src/utils/clipboard.ts b/packages/coding-agent/src/utils/clipboard.ts
-index c0e053dd..c4dbccf5 100644
---- a/packages/coding-agent/src/utils/clipboard.ts
-+++ b/packages/coding-agent/src/utils/clipboard.ts
-@@ -142,9 +142,11 @@ export async function copyToClipboard(
- 	options?: { terminalOnly?: boolean; passthrough?: boolean; html?: string },
- ): Promise<void> {
- 	const rich = options?.html !== undefined;
--	if (!rich) copyThroughTerminal(text, options);
-+	let delivered = !rich && copyThroughTerminal(text, options);
- 	// A selection made over SSH belongs to the client, never to a desktop on the server.
--	if (!options?.terminalOnly) await copyNatively(text);
-+	if (!options?.terminalOnly) {
-+		delivered = (await copyNatively(text, delivered)) || delivered;
-+	}
- 	if (rich) copyThroughTerminal(text, options);
- }
- 
-@@ -157,8 +159,9 @@ const OSC5522_CHUNK = 3072;
-  * `wdata` packets (the type base64 in their metadata), and the empty `wdata`
-  * that ends it.
-  */
--function copyThroughTerminal(text: string, options?: { passthrough?: boolean; html?: string }): void {
--	if (!process.stdout.isTTY) return;
-+function copyThroughTerminal(text: string, options?: { passthrough?: boolean; html?: string }): boolean {
-+	let delivered = false;
-+	if (!process.stdout.isTTY) return delivered;
- 	let osc = `\x1b]52;c;${Buffer.from(text).toString("base64")}\x07`;
- 	if (options?.html !== undefined) {
- 		osc += "\x1b]5522;type=write\x07";
-@@ -177,12 +180,15 @@ function copyThroughTerminal(text: string, options?: { passthrough?: boolean; ht
- 	const driver = options?.passthrough ? activeTerminalDriver() : null;
- 	const wrapped = driver?.passthrough(osc) ?? osc;
- 	// tmux may accept OSC 52 into its paste buffer even when passthrough is disabled.
--	writeTerminalSequence(wrapped !== osc && driver?.capabilities.multiplexer === "tmux" ? osc + wrapped : wrapped);
-+	delivered = writeTerminalSequence(
-+		wrapped !== osc && driver?.capabilities.multiplexer === "tmux" ? osc + wrapped : wrapped,
-+	);
-+	return delivered;
- }
- 
- /** The native half of {@link copyToClipboard}: best effort, for local sessions. */
--async function copyNatively(text: string): Promise<void> {
--	// Keep pbcopy, document-header writes, and native fallbacks in invocation order.
-+async function copyNatively(text: string, alreadyDelivered = false): Promise<boolean> {
-+	let delivered = alreadyDelivered;
- 	let releaseWrite: (() => void) | undefined;
- 	if (process.platform === "darwin") {
- 		const previousWrite = macClipboardWrite;
-@@ -197,9 +201,13 @@ async function copyNatively(text: string): Promise<void> {
- 		if (process.env.TERMUX_VERSION) {
- 			try {
- 				await spawnCapture(["termux-clipboard-set"], { input: text, timeoutMs: 5000 });
--				return;
--			} catch {
--				// Fall through to native
-+				delivered = true;
-+				return true;
-+			} catch (error) {
-+				logger.warn("clipboard: termux-clipboard-set failed; trying native bridge", {
-+					error: String(error),
-+				});
-+				// Fall through to native.
- 			}
- 		}
- 		// macOS: prefer `pbcopy` over the in-process AppKit write, mirroring the
-@@ -225,15 +233,22 @@ async function copyNatively(text: string): Promise<void> {
- 					timeoutMs: 5000,
- 					env: { ...process.env, LANG: "en_US.UTF-8", LC_ALL: "en_US.UTF-8" },
- 				});
--				return;
--			} catch {
-+				delivered = true;
-+				return true;
-+			} catch (error) {
-+				logger.warn("clipboard: pbcopy failed; trying native bridge", { error: String(error) });
- 				// Fall through to native.
- 			}
- 		}
- 
- 		await nativeCopyToClipboard(text);
--	} catch {
--		// Ignore — clipboard copy is best-effort
-+		return true;
-+	} catch (error) {
-+		if (!delivered) {
-+			throw error instanceof Error ? error : new Error(`clipboard copy failed: ${String(error)}`);
-+		}
-+		logger.warn("clipboard: copy failed after OSC 52 was emitted", { error: String(error) });
-+		return delivered;
- 	} finally {
- 		releaseWrite?.();
- 	}
-diff --git a/packages/coding-agent/src/utils/open.ts b/packages/coding-agent/src/utils/open.ts
-index 85281db..c0afcf6 100644
---- a/packages/coding-agent/src/utils/open.ts
-+++ b/packages/coding-agent/src/utils/open.ts
-@@ -80,6 +80,25 @@ function windowsOpenerCommand(target: string): string[] {
- 		Buffer.from(script, "utf16le").toString("base64"),
- 	];
- }
-+function androidOpenerCommand(target: string): string[] {
-+	const isUrl = URL_SCHEME_PATTERN.test(target) && !target.startsWith("file://");
-+	if (isUrl) {
-+		if ($which("termux-open-url")) return ["termux-open-url", target];
-+		if ($which("termux-open")) return ["termux-open", target];
-+		return ["xdg-open", target];
-+	}
-+	let localTarget = target;
-+	if (target.startsWith("file://")) {
-+		try {
-+			localTarget = url.fileURLToPath(target);
-+		} catch {
-+			localTarget = target;
-+		}
-+	}
-+	if ($which("termux-open")) return ["termux-open", localTarget];
-+	return ["xdg-open", target];
-+}
-+
- /** Open a URL or file path in the default browser/application. Best-effort, never throws. */
- export function openPath(urlOrPath: string): void {
- 	let cmd: string[];
-@@ -90,6 +109,9 @@ export function openPath(urlOrPath: string): void {
- 		case "win32":
- 			cmd = windowsOpenerCommand(urlOrPath);
- 			break;
-+		case "android":
-+			cmd = androidOpenerCommand(urlOrPath);
-+			break;
- 		default: {
- 			const wslPath = getExistingWslLocalPath(urlOrPath);
- 			cmd = wslPath ? ["wslview", wslPath] : ["xdg-open", urlOrPath];
 diff --git a/packages/coding-agent/test/utils/open.test.ts b/packages/coding-agent/test/utils/open.test.ts
 index bdaa594..e02bac3 100644
 --- a/packages/coding-agent/test/utils/open.test.ts
@@ -2437,24 +2425,39 @@ index bdaa594..e02bac3 100644
 +		expect(spawn.cmds()).toEqual([["xdg-open", "https://example.com"]]);
 +	});
  });
-diff --git a/packages/coding-agent/src/system-prompt.ts b/packages/coding-agent/src/system-prompt.ts
-index d2f6e17..5db80c0 100644
---- a/packages/coding-agent/src/system-prompt.ts
-+++ b/packages/coding-agent/src/system-prompt.ts
-@@ -250,10 +250,15 @@ function renderActiveRepoContextPrompt(activeRepoContext: ActiveRepoContext | nu
- const SYSTEM_PROMPT_PREP_TIMEOUT_MS = 5000;
- /** Workstation facts the model needs to pick commands and paths: platform/release and CPU architecture. */
- function getEnvironmentInfo(): Array<{ label: string; value: string }> {
--	return [
-+	const items = [
- 		{ label: "OS", value: `${os.platform()} ${os.release()}` },
- 		{ label: "Arch", value: os.arch() },
- 	];
-+	if (process.platform === "android") {
-+		const prefix = process.env.OMP_ANDROID_PREFIX || process.env.PREFIX || "/data/data/com.termux/files/usr";
-+		items.push({ label: "Runtime", value: `Termux (PREFIX=${prefix}; Bionic/arm64, no /bin/bash or /tmp)` });
-+	}
-+	return items;
+diff --git a/packages/tui/src/driver/session.ts b/packages/tui/src/driver/session.ts
+index a142d17..7e67cd2 100644
+--- a/packages/tui/src/driver/session.ts
++++ b/packages/tui/src/driver/session.ts
+@@ -67,13 +67,15 @@ export function terminalCapabilities(): TerminalCapabilities {
+  * Write an out-of-band escape sequence: through the running driver, else
+  * straight to stdout (best-effort; a closed stdout never throws into the
+  * caller). A worker thread cannot reach the main thread's driver and would
+- * write around its frames, so off the main thread nothing is written.
++ * write around its frames, so off the main thread nothing is written. Returns
++ * whether the sequence reached an output path: `true` means emitted, not that
++ * the terminal honored it.
+  */
+-export function writeTerminalSequence(data: string): void {
+-	if (!Bun.isMainThread) return;
++export function writeTerminalSequence(data: string): boolean {
++	if (!Bun.isMainThread) return false;
+ 	if (active) {
+ 		active.writeRaw(data);
+-		return;
++		return true;
+ 	}
+ 	// An `error` listener keeps EPIPE/EIO on a closed stdout from crashing the process.
+ 	if (!stdoutErrorsHandled) {
+@@ -82,8 +84,10 @@ export function writeTerminalSequence(data: string): void {
+ 	}
+ 	try {
+ 		process.stdout.write(data);
++		return true;
+ 	} catch {
+-		// Best-effort.
++		// Best-effort: a closed stdout must not fail the caller.
++		return false;
+ 	}
  }
  
- /** Discover TITLE_SYSTEM.md file for automatic session-title prompt overrides */

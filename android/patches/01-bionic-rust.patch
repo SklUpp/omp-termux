@@ -1,5 +1,5 @@
 diff --git a/crates/builtins/src/lib.rs b/crates/builtins/src/lib.rs
-index 50947286..75e52b96 100644
+index 5094728..75e52b9 100644
 --- a/crates/builtins/src/lib.rs
 +++ b/crates/builtins/src/lib.rs
 @@ -307,6 +307,6 @@ pub use proc_snapshot::{ProcInfo, ProcessStatus};
@@ -11,7 +11,7 @@ index 50947286..75e52b96 100644
  ))]
  pub use proc_snapshot::sys as proc_sys;
 diff --git a/crates/builtins/src/proc_snapshot.rs b/crates/builtins/src/proc_snapshot.rs
-index a5be3c31..ecb5cefd 100644
+index 4c6d64e..309d67d 100644
 --- a/crates/builtins/src/proc_snapshot.rs
 +++ b/crates/builtins/src/proc_snapshot.rs
 @@ -154,7 +154,7 @@ fn procargs2_env(buffer: &[u8]) -> impl Iterator<Item = &[u8]> {
@@ -141,7 +141,7 @@ index a5be3c31..ecb5cefd 100644
  	use super::{HostProcesses, ProcInfo};
  
 diff --git a/crates/builtins/src/ps.rs b/crates/builtins/src/ps.rs
-index 077212b8..8d5ab354 100644
+index 875d7c5..9e0ea8e 100644
 --- a/crates/builtins/src/ps.rs
 +++ b/crates/builtins/src/ps.rs
 @@ -1284,7 +1284,7 @@ fn format_ps_elapsed(duration: Duration) -> String {
@@ -154,7 +154,7 @@ index 077212b8..8d5ab354 100644
  	let value = fs::read_to_string("/proc/meminfo")
  		.ok()?
 diff --git a/crates/builtins/src/rsync/transport/tcp/sock_unix.rs b/crates/builtins/src/rsync/transport/tcp/sock_unix.rs
-index d28e8c06..c6f521f3 100644
+index d28e8c0..c6f521f 100644
 --- a/crates/builtins/src/rsync/transport/tcp/sock_unix.rs
 +++ b/crates/builtins/src/rsync/transport/tcp/sock_unix.rs
 @@ -133,13 +133,18 @@ pub(super) fn resolve(
@@ -178,7 +178,7 @@ index d28e8c06..c6f521f3 100644
  			0,
  			libc::NI_NUMERICHOST,
 diff --git a/crates/builtins/src/rsync/tree/sys.rs b/crates/builtins/src/rsync/tree/sys.rs
-index e15c133f..71d40f14 100644
+index e15c133..71d40f1 100644
 --- a/crates/builtins/src/rsync/tree/sys.rs
 +++ b/crates/builtins/src/rsync/tree/sys.rs
 @@ -267,7 +267,20 @@ pub(crate) fn mknodat(
@@ -219,7 +219,7 @@ index e15c133f..71d40f14 100644
  pub(crate) fn read_dir(fd: OwnedFd) -> io::Result<Vec<OsString>> {
  	let mut dir = rustix::fs::Dir::new(fd)?;
 diff --git a/crates/builtins/src/sort.rs b/crates/builtins/src/sort.rs
-index 4e564adc..719277f8 100644
+index 4e564ad..719277f 100644
 --- a/crates/builtins/src/sort.rs
 +++ b/crates/builtins/src/sort.rs
 @@ -126,7 +126,7 @@ fn file_size_hint(fs: &BlockingFs, files: &[OsString]) -> Option<usize> {
@@ -361,7 +361,7 @@ index 881cadd..df12d51 100644
  ashpd = { version = "=0.13.13", default-features = false, features = ["remote_desktop", "screencast", "tokio"] }
  atspi = { version = "=0.30.0", default-features = false, features = ["proxies", "tokio", "wrappers", "zbus"] }
 diff --git a/crates/natives/src/audio.rs b/crates/natives/src/audio.rs
-index 0ac8ad3f..81ef44a6 100644
+index 0ac8ad3..81ef44a 100644
 --- a/crates/natives/src/audio.rs
 +++ b/crates/natives/src/audio.rs
 @@ -4,6 +4,7 @@
@@ -488,7 +488,7 @@ index 0ac8ad3f..81ef44a6 100644
 +	}
 +}
 diff --git a/crates/natives/src/clipboard.rs b/crates/natives/src/clipboard.rs
-index 50d6daba..d09bc278 100644
+index 50d6dab..d09bc27 100644
 --- a/crates/natives/src/clipboard.rs
 +++ b/crates/natives/src/clipboard.rs
 @@ -5,9 +5,12 @@
@@ -626,7 +626,7 @@ index 50d6daba..d09bc278 100644
  	use super::dib_to_png;
  
 diff --git a/crates/natives/src/crash_handler.rs b/crates/natives/src/crash_handler.rs
-index a3f5213a..c6aac685 100644
+index a3f5213..c6aac68 100644
 --- a/crates/natives/src/crash_handler.rs
 +++ b/crates/natives/src/crash_handler.rs
 @@ -97,6 +97,7 @@ pub fn install() {
@@ -638,7 +638,7 @@ index a3f5213a..c6aac685 100644
  			// Print the canonical line before doing anything allocation-prone.
  			// Capture raw IPs onto the stack up front so a secondary allocation
 diff --git a/crates/natives/src/desktop/ax.rs b/crates/natives/src/desktop/ax.rs
-index b49ded57..83511c07 100644
+index 46e1812..3be1c24 100644
 --- a/crates/natives/src/desktop/ax.rs
 +++ b/crates/natives/src/desktop/ax.rs
 @@ -24,6 +24,8 @@ pub enum AxHandle {
@@ -678,10 +678,10 @@ index b49ded57..83511c07 100644
  			Self::Test(id) => id.hash(state),
  			#[cfg(test)]
 diff --git a/crates/natives/src/desktop/control.rs b/crates/natives/src/desktop/control.rs
-index d4925699..77e89cbf 100644
+index 883c9c5..73987f1 100644
 --- a/crates/natives/src/desktop/control.rs
 +++ b/crates/natives/src/desktop/control.rs
-@@ -652,6 +652,10 @@ type EscapeMonitor = macos::EscapeMonitor;
+@@ -675,6 +675,10 @@ type EscapeMonitor = macos::EscapeMonitor;
  type EscapeMonitor = linux::EscapeMonitor;
  #[cfg(windows)]
  type EscapeMonitor = windows::EscapeMonitor;
@@ -692,7 +692,7 @@ index d4925699..77e89cbf 100644
  
  /// The kernel owner lives on its own thread: Windows mutex release must happen
  /// on the same thread that acquired it, even when the session is disposed from
-@@ -663,6 +667,8 @@ struct ControlLease {
+@@ -686,6 +690,8 @@ struct ControlLease {
  	_escape: Option<windows::EscapeMonitor>,
  	#[cfg(target_os = "linux")]
  	_escape: Option<linux::EscapeMonitor>,
@@ -701,7 +701,7 @@ index d4925699..77e89cbf 100644
  	_kernel: KernelOwner,
  	running: AtomicBool,
  }
-@@ -728,6 +734,8 @@ impl ControlLease {
+@@ -751,6 +757,8 @@ impl ControlLease {
  			_escape: Some(escape),
  			#[cfg(target_os = "linux")]
  			_escape: escape,
@@ -710,7 +710,7 @@ index d4925699..77e89cbf 100644
  			_kernel: kernel,
  			running: AtomicBool::new(false),
  		})
-@@ -753,6 +761,12 @@ impl ControlLease {
+@@ -776,6 +784,12 @@ impl ControlLease {
  	fn escape_monitor(source: &CancellationSource) -> CoreResult<Option<EscapeMonitor>> {
  		linux::EscapeMonitor::start(EmergencyStop(Arc::downgrade(&source.0)))
  	}
@@ -724,7 +724,7 @@ index d4925699..77e89cbf 100644
  
  struct KernelOwner {
 diff --git a/crates/natives/src/lib.rs b/crates/natives/src/lib.rs
-index e61f828c..cdbae4ea 100644
+index 0466465..f85cd51 100644
 --- a/crates/natives/src/lib.rs
 +++ b/crates/natives/src/lib.rs
 @@ -20,7 +20,7 @@
@@ -737,7 +737,7 @@ index e61f828c..cdbae4ea 100644
  pub mod altgr;
  pub mod appearance;
 diff --git a/crates/natives/src/live.rs b/crates/natives/src/live.rs
-index 1686600b..234d7f64 100644
+index 1686600..234d7f6 100644
 --- a/crates/natives/src/live.rs
 +++ b/crates/natives/src/live.rs
 @@ -5,117 +5,185 @@
@@ -1019,8 +1019,124 @@ index 1686600b..234d7f64 100644
 -	}
 +    fn drop(&mut self) {}
  }
+diff --git a/crates/natives/src/memory.rs b/crates/natives/src/memory.rs
+index da8e395..903727d 100644
+--- a/crates/natives/src/memory.rs
++++ b/crates/natives/src/memory.rs
+@@ -33,11 +33,11 @@ pub struct NativeWork(());
+ /// Count a blocking native job as running until the guard drops.
+ #[inline]
+ #[cfg_attr(
+-	not(all(target_os = "linux", target_env = "gnu")),
+-	expect(clippy::missing_const_for_fn, reason = "only the glibc build calls into the allocator")
++	not(any(all(target_os = "linux", target_env = "gnu"), target_os = "android")),
++	expect(clippy::missing_const_for_fn, reason = "only glibc and android builds call into the allocator")
+ )]
+ pub fn native_work() -> NativeWork {
+-	#[cfg(all(target_os = "linux", target_env = "gnu"))]
++	#[cfg(any(all(target_os = "linux", target_env = "gnu"), target_os = "android"))]
+ 	allocator::begin();
+ 	NativeWork(())
+ }
+@@ -45,7 +45,7 @@ pub fn native_work() -> NativeWork {
+ impl Drop for NativeWork {
+ 	#[inline]
+ 	fn drop(&mut self) {
+-		#[cfg(all(target_os = "linux", target_env = "gnu"))]
++		#[cfg(any(all(target_os = "linux", target_env = "gnu"), target_os = "android"))]
+ 		allocator::end();
+ 	}
+ }
+@@ -54,11 +54,11 @@ impl Drop for NativeWork {
+ /// after the next quiet period.
+ #[inline]
+ #[cfg_attr(
+-	not(all(target_os = "linux", target_env = "gnu")),
+-	expect(clippy::missing_const_for_fn, reason = "only the glibc build calls into the allocator")
++	not(any(all(target_os = "linux", target_env = "gnu"), target_os = "android")),
++	expect(clippy::missing_const_for_fn, reason = "only glibc and android builds call into the allocator")
+ )]
+ pub fn released() {
+-	#[cfg(all(target_os = "linux", target_env = "gnu"))]
++	#[cfg(any(all(target_os = "linux", target_env = "gnu"), target_os = "android"))]
+ 	allocator::settled();
+ }
+ 
+@@ -109,7 +109,7 @@ impl<T: napi::bindgen_prelude::ToNapiValue> napi::bindgen_prelude::ToNapiValue f
+ 	}
+ }
+ 
+-#[cfg(any(all(target_os = "linux", target_env = "gnu"), test))]
++#[cfg(any(all(target_os = "linux", target_env = "gnu"), target_os = "android", test))]
+ mod allocator {
+ 	use std::time::Duration;
+ 
+@@ -118,7 +118,7 @@ mod allocator {
+ 	/// Quiet time after the last job before trimming: long enough to skip the
+ 	/// gaps inside a burst of tool calls, short enough to trim while the agent
+ 	/// waits on the model or the user.
+-	#[cfg(all(target_os = "linux", target_env = "gnu"))]
++	#[cfg(any(all(target_os = "linux", target_env = "gnu"), target_os = "android"))]
+ 	const QUIET_PERIOD: Duration = Duration::from_secs(5);
+ 
+ 	/// Running jobs and how much finished work the last trim covered.
+@@ -200,10 +200,10 @@ mod allocator {
+ 		}
+ 	}
+ 
+-	#[cfg(all(target_os = "linux", target_env = "gnu"))]
++	#[cfg(any(all(target_os = "linux", target_env = "gnu"), target_os = "android"))]
+ 	static TRIMMER: Trimmer = Trimmer::new();
+ 
+-	#[cfg(all(target_os = "linux", target_env = "gnu"))]
++	#[cfg(any(all(target_os = "linux", target_env = "gnu"), target_os = "android"))]
+ 	pub(super) fn begin() {
+ 		static STARTED: std::sync::Once = std::sync::Once::new();
+ 		STARTED.call_once(|| {
+@@ -218,23 +218,36 @@ mod allocator {
+ 		TRIMMER.begin();
+ 	}
+ 
+-	#[cfg(all(target_os = "linux", target_env = "gnu"))]
++	#[cfg(any(all(target_os = "linux", target_env = "gnu"), target_os = "android"))]
+ 	pub(super) fn end() {
+ 		TRIMMER.end();
+ 	}
+ 
+-	#[cfg(all(target_os = "linux", target_env = "gnu"))]
++	#[cfg(any(all(target_os = "linux", target_env = "gnu"), target_os = "android"))]
+ 	pub(super) fn settled() {
+ 		TRIMMER.settled();
+ 	}
+ 
+-	#[cfg(all(target_os = "linux", target_env = "gnu"))]
++	#[cfg(target_os = "android")]
++	const M_PURGE: libc::c_int = -101;
++
++	#[cfg(target_os = "android")]
++	unsafe extern "C" {
++		fn mallopt(param: libc::c_int, value: libc::c_int) -> libc::c_int;
++	}
++
++	#[cfg(any(all(target_os = "linux", target_env = "gnu"), target_os = "android"))]
+ 	fn release_unused_pages() {
+-		// SAFETY: malloc_trim is thread-safe, accepts any padding size, and only
+-		// releases free allocator pages; live allocations remain valid.
++		// SAFETY: malloc_trim / mallopt(M_PURGE, 0) are thread-safe and only
++		// release unused allocator pages; live allocations remain valid.
++		#[cfg(all(target_os = "linux", target_env = "gnu"))]
+ 		unsafe {
+ 			libc::malloc_trim(0);
+ 		}
++		#[cfg(target_os = "android")]
++		unsafe {
++			let _ = mallopt(M_PURGE, 0);
++		}
+ 	}
+ 
+ 	#[cfg(test)]
 diff --git a/crates/natives/src/pty/unix.rs b/crates/natives/src/pty/unix.rs
-index 3b1100d5..37a7a9c2 100644
+index 3b1100d..37a7a9c 100644
 --- a/crates/natives/src/pty/unix.rs
 +++ b/crates/natives/src/pty/unix.rs
 @@ -51,9 +51,9 @@ pub(super) fn spawn(slave: OwnedFd, spawn: &Spawn<'_>) -> io::Result<Child> {
@@ -1035,510 +1151,6 @@ index 3b1100d5..37a7a9c2 100644
  			let controlling = libc::ioctl(0, libc::c_ulong::from(libc::TIOCSCTTY), 0);
  			if controlling == -1 {
  				return Err(io::Error::last_os_error());
-diff --git a/crates/shell/src/bash/vm/builtins/zsh_mod_rlimits.rs b/crates/shell/src/bash/vm/builtins/zsh_mod_rlimits.rs
-index aab7845b..96929b20 100644
---- a/crates/shell/src/bash/vm/builtins/zsh_mod_rlimits.rs
-+++ b/crates/shell/src/bash/vm/builtins/zsh_mod_rlimits.rs
-@@ -53,7 +53,7 @@ enum Kind {
- 	/// `ZLIMTYPE_MICROSECONDS` (Linux's `RLIMIT_RTTIME`).
- 	#[cfg_attr(
- 		not(target_os = "linux"),
--		allow(dead_code, reason = "RLIMIT_RTTIME exists only on Linux")
-+		allow(dead_code, reason = "only the Linux resinfo table maps RLIMIT_RTTIME")
- 	)]
- 	Micro,
- }
-@@ -83,8 +83,8 @@ const fn ri(
- 	ResInfo { res, name, kind, unit, opt, descr }
- }
- 
--/// zsh's `resinfo[]` on Linux, indexed by `RLIMIT_*` number.
--#[cfg(target_os = "linux")]
-+/// zsh's `resinfo[]` on Linux and Android, indexed by `RLIMIT_*` number.
-+#[cfg(any(target_os = "linux", target_os = "android"))]
- const RESINFO: &[ResInfo] = &[
- 	ri(Rlimit::Cpu, "cputime", Kind::Time, 1, b't', "cpu time (seconds)"),
- 	ri(Rlimit::Fsize, "filesize", Kind::Memory, 512, b'f', "file size (blocks)"),
-@@ -101,12 +101,13 @@ const RESINFO: &[ResInfo] = &[
- 	ri(Rlimit::Msgqueue, "msgqueue", Kind::Number, 1, b'q', "bytes in POSIX msg queues"),
- 	ri(Rlimit::Nice, "nice", Kind::Number, 1, b'e', "max nice"),
- 	ri(Rlimit::Rtprio, "rt_priority", Kind::Number, 1, b'r', "max rt priority"),
-+	#[cfg(target_os = "linux")]
- 	ri(Rlimit::Rttime, "rt_time", Kind::Micro, 1, b'N', "rt cpu time (microseconds)"),
- ];
- 
- /// zsh's `resinfo[]` on macOS (and the BSD layout it shares), indexed by
- /// `RLIMIT_*` number; `RLIMIT_RSS` is `RLIMIT_AS` there.
--#[cfg(not(target_os = "linux"))]
-+#[cfg(not(any(target_os = "linux", target_os = "android")))]
- const RESINFO: &[ResInfo] = &[
- 	ri(Rlimit::Cpu, "cputime", Kind::Time, 1, b't', "cpu time (seconds)"),
- 	ri(Rlimit::Fsize, "filesize", Kind::Memory, 512, b'f', "file size (blocks)"),
-diff --git a/crates/shell/src/bin/obash/fault.rs b/crates/shell/src/bin/obash/fault.rs
-index 1a9f7730..c1f39662 100644
---- a/crates/shell/src/bin/obash/fault.rs
-+++ b/crates/shell/src/bin/obash/fault.rs
-@@ -1050,7 +1050,7 @@ mod os {
- 	/// on failure. Linux re-executes `/proc/self/exe`, so a binary replaced
- 	/// on disk meanwhile does not take over.
- 	pub fn exec(args: &[OsString]) -> io::Error {
--		let exe = if cfg!(target_os = "linux") {
-+		let exe = if cfg!(any(target_os = "linux", target_os = "android")) {
- 			PathBuf::from("/proc/self/exe")
- 		} else {
- 			match std::env::current_exe() {
-diff --git a/crates/shell/src/process/host.rs b/crates/shell/src/process/host.rs
-index 27afb8c8..1b5cd752 100644
---- a/crates/shell/src/process/host.rs
-+++ b/crates/shell/src/process/host.rs
-@@ -662,9 +662,9 @@ pub fn ignored_on_entry() -> crate::bash::SigSet {
- pub fn inherited_fds(embedded: bool) -> Vec<(i32, Box<dyn File>)> {
- 	use std::os::fd::FromRawFd;
- 
--	#[cfg(target_os = "linux")]
-+	#[cfg(any(target_os = "linux", target_os = "android"))]
- 	let mut fds = open_fds();
--	#[cfg(not(target_os = "linux"))]
-+	#[cfg(not(any(target_os = "linux", target_os = "android")))]
- 	let mut fds: Vec<i32> = {
- 		let Ok(entries) = std::fs::read_dir("/dev/fd") else {
- 			return Vec::new();
-@@ -707,7 +707,7 @@ pub fn inherited_fds(embedded: bool) -> Vec<(i32, Box<dyn File>)> {
- 
- /// Enumerate inherited descriptor candidates without libc's 32 KiB
- /// directory buffer, which otherwise faults in unused startup pages.
--#[cfg(target_os = "linux")]
-+#[cfg(any(target_os = "linux", target_os = "android"))]
- fn open_fds() -> Vec<i32> {
- 	use std::os::fd::{AsRawFd, FromRawFd, OwnedFd};
- 
-@@ -757,7 +757,7 @@ fn open_fds() -> Vec<i32> {
- 	fds
- }
- 
--#[cfg(all(test, target_os = "linux"))]
-+#[cfg(all(test, any(target_os = "linux", target_os = "android")))]
- #[test]
- fn open_fds_spans_directory_batches() {
- 	use std::os::fd::AsRawFd;
-diff --git a/crates/shell/src/process/signals.rs b/crates/shell/src/process/signals.rs
-index 200294c6..cf09fb01 100644
---- a/crates/shell/src/process/signals.rs
-+++ b/crates/shell/src/process/signals.rs
-@@ -38,15 +38,15 @@ mod unix {
- 		forgotten: Vec<i32>,
- 	}
- 
--	/// Read Linux's disposition bitmap in one query, falling back to
--	/// sigaction when procfs is unavailable or its status format changes.
--	#[cfg(target_os = "linux")]
-+	/// Read `/proc/self/status`'s disposition bitmap in one query, falling
-+	/// back to sigaction when procfs is unavailable or its format changes.
-+	#[cfg(any(target_os = "linux", target_os = "android"))]
- 	fn ignored_from_proc() -> Option<SigSet> {
- 		let file = std::fs::File::open("/proc/self/status").ok()?;
- 		ignored_from_status(io::BufReader::new(file))
- 	}
- 
--	#[cfg(target_os = "linux")]
-+	#[cfg(any(target_os = "linux", target_os = "android"))]
- 	fn ignored_from_status(mut input: impl io::BufRead) -> Option<SigSet> {
- 		let mut line = Vec::new();
- 		while input.read_until(b'\n', &mut line).ok()? != 0 {
-@@ -68,7 +68,7 @@ mod unix {
- 		None
- 	}
- 
--	#[cfg(all(test, target_os = "linux"))]
-+	#[cfg(all(test, any(target_os = "linux", target_os = "android")))]
- 	mod tests {
- 		use super::*;
- 
-@@ -109,7 +109,7 @@ mod unix {
- 	impl Signals {
- 		/// Signals ignored when the process started (inherited dispositions).
- 		pub fn ignored() -> SigSet {
--			#[cfg(target_os = "linux")]
-+			#[cfg(any(target_os = "linux", target_os = "android"))]
- 			if let Some(ignored) = ignored_from_proc() {
- 				return ignored;
- 			}
-diff --git a/crates/shell/src/proctree.rs b/crates/shell/src/proctree.rs
-index 97334354..c625d616 100644
---- a/crates/shell/src/proctree.rs
-+++ b/crates/shell/src/proctree.rs
-@@ -15,7 +15,7 @@ pub use omp_builtins::ProcessStatus;
- 
- use crate::cancel::CancelToken;
- 
--#[cfg(target_os = "linux")]
-+#[cfg(any(target_os = "linux", target_os = "android"))]
- mod platform {
- 	use std::{
- 		collections::HashSet,
-diff --git a/crates/shell/src/sys/proc.rs b/crates/shell/src/sys/proc.rs
-index 7614648c..07d20c53 100644
---- a/crates/shell/src/sys/proc.rs
-+++ b/crates/shell/src/sys/proc.rs
-@@ -204,7 +204,7 @@ pub fn signal_each<'a>(procs: impl IntoIterator<Item = &'a ProcInfo>, sig: i32)
- /// The command name may itself contain spaces and parentheses, so it ends at
- /// the *last* `)`.
- #[cfg_attr(
--	not(target_os = "linux"),
-+	not(any(target_os = "linux", target_os = "android")),
- 	allow(dead_code, reason = "Linux-only outside tests; the parser is tested everywhere")
- )]
- fn split_stat(line: &[u8]) -> Option<(&[u8], impl Iterator<Item = &[u8]>)> {
-@@ -222,7 +222,7 @@ fn split_stat(line: &[u8]) -> Option<(&[u8], impl Iterator<Item = &[u8]>)> {
- 
- /// Parse a Linux `/proc/<pid>/stat` line.
- #[cfg_attr(
--	not(target_os = "linux"),
-+	not(any(target_os = "linux", target_os = "android")),
- 	allow(dead_code, reason = "Linux-only outside tests; the parser is tested everywhere")
- )]
- fn parse_stat(pid: i32, line: &[u8]) -> Option<ProcInfo> {
-@@ -249,7 +249,7 @@ fn parse_stat(pid: i32, line: &[u8]) -> Option<ProcInfo> {
- 	})
- }
- 
--#[cfg(target_os = "linux")]
-+#[cfg(any(target_os = "linux", target_os = "android"))]
- mod sys {
- 	use std::{
- 		fs,
-@@ -316,13 +316,26 @@ mod sys {
- 		Ok(unsafe { OwnedFd::from_raw_fd(fd as i32) })
- 	}
- 
-+	/// Whether this process may call `pidfd_open`. The API-level query lives
-+	/// with the syscall itself, in `omp_builtins::proc_sys`, so the policy has
-+	/// one definition: Android traps the call with SIGSYS before API 31.
-+	fn pidfd_supported() -> bool {
-+		omp_builtins::proc_sys::pidfd_open_supported()
-+	}
-+
- 	pub fn signal_pinned(p: &ProcInfo, sig: i32) -> io::Result<bool> {
--		let pidfd = match pidfd_open(p.pid) {
--			Ok(fd) => Some(fd),
--			Err(e) if e.raw_os_error() == Some(libc::ESRCH) => return Ok(false),
--			// Kernels before 5.3: fall back to a start-time recheck.
--			Err(e) if e.raw_os_error() == Some(libc::ENOSYS) => None,
--			Err(e) => return Err(e),
-+		let pidfd = if pidfd_supported() {
-+			match pidfd_open(p.pid) {
-+				Ok(fd) => Some(fd),
-+				Err(e) if e.raw_os_error() == Some(libc::ESRCH) => return Ok(false),
-+				// Kernels before 5.3: fall back to a start-time recheck.
-+				Err(e) if e.raw_os_error() == Some(libc::ENOSYS) => None,
-+				Err(e) => return Err(e),
-+			}
-+		} else {
-+			// Android before 12: kill(2) after the start-time recheck, the
-+			// same window the pre-pidfd fallback accepts.
-+			None
- 		};
- 		// With the pidfd open the pid cannot be reused for another process
- 		// while we check that it still names the scanned one.
-diff --git a/crates/shell/src/sys/ready.rs b/crates/shell/src/sys/ready.rs
-index 48d68d2b..4ac3739d 100644
---- a/crates/shell/src/sys/ready.rs
-+++ b/crates/shell/src/sys/ready.rs
-@@ -44,11 +44,11 @@ pub const WRITE: i16 = libc::POLLOUT;
- 
- /// Bytes a write may carry after [`now`] reported `WRITE` without risking a
- /// wait: `PIPE_BUF` (POSIX: a pipe that polls writable takes this much).
--#[cfg(target_os = "linux")]
-+#[cfg(any(target_os = "linux", target_os = "android"))]
- pub const WRITE_CHUNK: usize = libc::PIPE_BUF;
- /// Bytes a write may carry after [`now`] reported `WRITE` without risking a
- /// wait: `PIPE_BUF` of `<sys/syslimits.h>`.
--#[cfg(not(target_os = "linux"))]
-+#[cfg(not(any(target_os = "linux", target_os = "android")))]
- pub const WRITE_CHUNK: usize = 512;
- 
- /// Whether `fd` is ready for `events` right now (also when it hung up or
-diff --git a/crates/shell/src/sys/rlimit.rs b/crates/shell/src/sys/rlimit.rs
-index f8a28ae4..f558bf90 100644
---- a/crates/shell/src/sys/rlimit.rs
-+++ b/crates/shell/src/sys/rlimit.rs
-@@ -31,18 +31,23 @@ pub(crate) const fn resource(r: Rlimit) -> Option<Resource> {
- 		Rlimit::Nproc => libc::RLIMIT_NPROC,
- 		Rlimit::Nofile => libc::RLIMIT_NOFILE,
- 		Rlimit::Vmem => libc::RLIMIT_AS,
--		#[cfg(target_os = "linux")]
-+		#[cfg(any(target_os = "linux", target_os = "android"))]
- 		Rlimit::Locks => libc::RLIMIT_LOCKS,
--		#[cfg(target_os = "linux")]
-+		#[cfg(any(target_os = "linux", target_os = "android"))]
- 		Rlimit::Sigpending => libc::RLIMIT_SIGPENDING,
--		#[cfg(target_os = "linux")]
-+		#[cfg(any(target_os = "linux", target_os = "android"))]
- 		Rlimit::Msgqueue => libc::RLIMIT_MSGQUEUE,
--		#[cfg(target_os = "linux")]
-+		#[cfg(any(target_os = "linux", target_os = "android"))]
- 		Rlimit::Nice => libc::RLIMIT_NICE,
--		#[cfg(target_os = "linux")]
-+		#[cfg(any(target_os = "linux", target_os = "android"))]
- 		Rlimit::Rtprio => libc::RLIMIT_RTPRIO,
- 		#[cfg(target_os = "linux")]
- 		Rlimit::Rttime => libc::RLIMIT_RTTIME,
-+		// bionic exposes `RLIMIT_RTTIME` (15) through `linux/resource.h`, but
-+		// the `libc` crate declares no Android constant for it, and the engine
-+		// maps only the resources it can name.
-+		#[cfg(target_os = "android")]
-+		Rlimit::Rttime => return None,
- 		_ => return None,
- 	})
- }
-@@ -120,12 +125,15 @@ mod tests {
- 		for r in [Rlimit::Npts, Rlimit::Kqueues, Rlimit::Sbsize, Rlimit::Threads, Rlimit::Swap] {
- 			assert!(!mapped.contains(&r), "{r:?} is FreeBSD-only");
- 		}
--		let linux_only = [Rlimit::Locks, Rlimit::Rtprio, Rlimit::Rttime];
-+		let android_limits = [Rlimit::Locks, Rlimit::Rtprio];
- 		assert!(
--			linux_only
-+			android_limits
- 				.iter()
--				.all(|r| mapped.contains(r) == cfg!(target_os = "linux"))
-+				.all(|r| mapped.contains(r) == cfg!(any(target_os = "linux", target_os = "android")))
- 		);
-+		// bionic exposes `RLIMIT_RTTIME` (15) through `linux/resource.h`, but the
-+		// `libc` crate has no Android constant, so only the Linux table maps it.
-+		assert_eq!(mapped.contains(&Rlimit::Rttime), cfg!(target_os = "linux"));
- 		assert_eq!(get(Rlimit::Swap).unwrap_err().kind(), io::ErrorKind::Unsupported);
- 	}
- 
-diff --git a/crates/shell/src/sys/socket.rs b/crates/shell/src/sys/socket.rs
-index 1744fb72..23903401 100644
---- a/crates/shell/src/sys/socket.rs
-+++ b/crates/shell/src/sys/socket.rs
-@@ -378,6 +378,11 @@ fn lookup(host: &str, family: IpFamily) -> io::Result<Vec<IpAddr>> {
- fn reverse(addr: IpAddr) -> Option<BString> {
- 	let (ss, len) = to_c(&SockAddr::Inet(SocketAddr::new(addr, 0)));
- 	let mut host = [0 as libc::c_char; 1025];
-+	// bionic takes `size_t` lengths where glibc takes `socklen_t`.
-+	#[cfg(target_os = "android")]
-+	let host_len = host.len();
-+	#[cfg(not(target_os = "android"))]
-+	let host_len = host.len() as libc::socklen_t;
- 	// SAFETY: a valid address of `len` bytes and a host buffer of its
- 	// stated size; no service buffer.
- 	let rc = unsafe {
-@@ -385,7 +390,7 @@ fn reverse(addr: IpAddr) -> Option<BString> {
- 			(&raw const ss).cast(),
- 			len,
- 			host.as_mut_ptr(),
--			host.len() as libc::socklen_t,
-+			host_len,
- 			std::ptr::null_mut(),
- 			0,
- 			libc::NI_NAMEREQD,
-diff --git a/crates/shell/src/sys/spawn/unix.rs b/crates/shell/src/sys/spawn/unix.rs
-index 49eb09ef..402c4394 100644
---- a/crates/shell/src/sys/spawn/unix.rs
-+++ b/crates/shell/src/sys/spawn/unix.rs
-@@ -74,9 +74,9 @@ use crate::{
- };
- 
- /// Include Linux realtime signal 64; macOS has only signals 1 through 31.
--#[cfg(target_os = "linux")]
-+#[cfg(any(target_os = "linux", target_os = "android"))]
- const NSIG: usize = 65;
--#[cfg(not(target_os = "linux"))]
-+#[cfg(not(any(target_os = "linux", target_os = "android")))]
- const NSIG: usize = 32;
- 
- /// Waiter and escalation threads only wait and signal.
-diff --git a/crates/shell/src/sys/tty.rs b/crates/shell/src/sys/tty.rs
-index c5882793..f30de2cc 100644
---- a/crates/shell/src/sys/tty.rs
-+++ b/crates/shell/src/sys/tty.rs
-@@ -51,7 +51,7 @@ mod unix {
- 		(TermFlag::Inlcr, Field::I, libc::INLCR),
- 		(TermFlag::Igncr, Field::I, libc::IGNCR),
- 		(TermFlag::Icrnl, Field::I, libc::ICRNL),
--		#[cfg(target_os = "linux")]
-+		#[cfg(any(target_os = "linux", target_os = "android"))]
- 		(TermFlag::Iuclc, Field::I, libc::IUCLC),
- 		(TermFlag::Ixon, Field::I, libc::IXON),
- 		(TermFlag::Ixany, Field::I, libc::IXANY),
-@@ -59,7 +59,7 @@ mod unix {
- 		(TermFlag::Imaxbel, Field::I, libc::IMAXBEL),
- 		(TermFlag::Iutf8, Field::I, IUTF8),
- 		(TermFlag::Opost, Field::O, libc::OPOST),
--		#[cfg(target_os = "linux")]
-+		#[cfg(any(target_os = "linux", target_os = "android"))]
- 		(TermFlag::Olcuc, Field::O, libc::OLCUC),
- 		(TermFlag::Onlcr, Field::O, libc::ONLCR),
- 		(TermFlag::Ocrnl, Field::O, libc::OCRNL),
-@@ -74,7 +74,7 @@ mod unix {
- 		(TermFlag::Crtscts, Field::C, libc::CRTSCTS),
- 		(TermFlag::Isig, Field::L, libc::ISIG),
- 		(TermFlag::Icanon, Field::L, libc::ICANON),
--		#[cfg(target_os = "linux")]
-+		#[cfg(any(target_os = "linux", target_os = "android"))]
- 		(TermFlag::Xcase, Field::L, libc::XCASE),
- 		(TermFlag::Echo, Field::L, libc::ECHO),
- 		(TermFlag::Echoe, Field::L, libc::ECHOE),
-@@ -92,9 +92,9 @@ mod unix {
- 	];
- 
- 	/// `IUTF8` (not in every libc target module).
--	#[cfg(target_os = "linux")]
-+	#[cfg(any(target_os = "linux", target_os = "android"))]
- 	const IUTF8: libc::tcflag_t = 0o040000;
--	#[cfg(not(target_os = "linux"))]
-+	#[cfg(not(any(target_os = "linux", target_os = "android")))]
- 	const IUTF8: libc::tcflag_t = libc::IUTF8;
- 
- 	/// The platform's `c_cc` index for each [`CtlChar`] it has.
-@@ -109,26 +109,26 @@ mod unix {
- 		(CtlChar::Start, libc::VSTART),
- 		(CtlChar::Stop, libc::VSTOP),
- 		(CtlChar::Susp, libc::VSUSP),
--		#[cfg(not(target_os = "linux"))]
-+		#[cfg(not(any(target_os = "linux", target_os = "android")))]
- 		(CtlChar::Dsusp, libc::VDSUSP),
- 		(CtlChar::Lnext, libc::VLNEXT),
- 		(CtlChar::Werase, libc::VWERASE),
- 		(CtlChar::Reprint, libc::VREPRINT),
- 		(CtlChar::Discard, libc::VDISCARD),
--		#[cfg(not(target_os = "linux"))]
-+		#[cfg(not(any(target_os = "linux", target_os = "android")))]
- 		(CtlChar::Status, libc::VSTATUS),
--		#[cfg(target_os = "linux")]
-+		#[cfg(any(target_os = "linux", target_os = "android"))]
- 		(CtlChar::Swtc, libc::VSWTC),
- 	];
- 
- 	/// `_POSIX_VDISABLE`.
--	#[cfg(target_os = "linux")]
-+	#[cfg(any(target_os = "linux", target_os = "android"))]
- 	const VDISABLE: libc::cc_t = 0;
--	#[cfg(not(target_os = "linux"))]
-+	#[cfg(not(any(target_os = "linux", target_os = "android")))]
- 	const VDISABLE: libc::cc_t = 0xff;
- 
- 	/// Linux encodes speeds as `B…` codes; `(code, baud)`.
--	#[cfg(target_os = "linux")]
-+	#[cfg(any(target_os = "linux", target_os = "android"))]
- 	const SPEEDS: &[(libc::speed_t, u32)] = &[
- 		(libc::B0, 0),
- 		(libc::B50, 50),
-@@ -163,22 +163,22 @@ mod unix {
- 		(libc::B4000000, 4_000_000),
- 	];
- 
--	#[cfg(target_os = "linux")]
-+	#[cfg(any(target_os = "linux", target_os = "android"))]
- 	fn baud(code: libc::speed_t) -> u32 {
- 		SPEEDS.iter().find(|s| s.0 == code).map_or(0, |s| s.1)
- 	}
- 
--	#[cfg(target_os = "linux")]
-+	#[cfg(any(target_os = "linux", target_os = "android"))]
- 	fn code(baud: u32) -> Option<libc::speed_t> {
- 		SPEEDS.iter().find(|s| s.1 == baud).map(|s| s.0)
- 	}
- 
--	#[cfg(not(target_os = "linux"))]
-+	#[cfg(not(any(target_os = "linux", target_os = "android")))]
- 	fn baud(code: libc::speed_t) -> u32 {
- 		u32::try_from(code).unwrap_or(u32::MAX)
- 	}
- 
--	#[cfg(not(target_os = "linux"))]
-+	#[cfg(not(any(target_os = "linux", target_os = "android")))]
- 	fn code(baud: u32) -> libc::speed_t {
- 		libc::speed_t::from(baud)
- 	}
-@@ -266,9 +266,9 @@ mod unix {
- 		os.c_cc[libc::VMIN] = t.min;
- 		os.c_cc[libc::VTIME] = t.time;
- 		// An unknown speed keeps the encoding's.
--		#[cfg(target_os = "linux")]
-+		#[cfg(any(target_os = "linux", target_os = "android"))]
- 		let (ispeed, ospeed) = (code(t.ispeed), code(t.ospeed));
--		#[cfg(not(target_os = "linux"))]
-+		#[cfg(not(any(target_os = "linux", target_os = "android")))]
- 		let (ispeed, ospeed) = (Some(code(t.ispeed)), Some(code(t.ospeed)));
- 		if let Some(i) = ispeed {
- 			// SAFETY: `os` is a valid termios.
-diff --git a/crates/vfs/src/fs.rs b/crates/vfs/src/fs.rs
-index 9e4b2e09..b3cc62bd 100644
---- a/crates/vfs/src/fs.rs
-+++ b/crates/vfs/src/fs.rs
-@@ -593,8 +593,21 @@ fn may_access(path: &Path, mode: libc::c_int) -> bool {
- 	let Ok(path) = std::ffi::CString::new(path.as_os_str().as_bytes()) else {
- 		return false;
- 	};
-+	// bionic rejects every nonzero faccessat flag with EINVAL, so its flags=0
-+	// path checks real IDs. That matches the effective-ID contract only when
-+	// real and effective IDs agree (the normal Termux case); fail closed
-+	// otherwise — release is best-effort and stays blocked instead.
-+	// SAFETY: the get*id calls take no arguments and never fail.
-+	#[cfg(target_os = "android")]
-+	if unsafe { libc::getuid() != libc::geteuid() || libc::getgid() != libc::getegid() } {
-+		return false;
-+	}
-+	#[cfg(target_os = "android")]
-+	const ACCESS_FLAGS: libc::c_int = 0;
-+	#[cfg(not(target_os = "android"))]
-+	const ACCESS_FLAGS: libc::c_int = libc::AT_EACCESS;
- 	// SAFETY: `path` is a NUL-terminated string alive for the call.
--	unsafe { libc::faccessat(libc::AT_FDCWD, path.as_ptr(), mode, libc::AT_EACCESS) == 0 }
-+	unsafe { libc::faccessat(libc::AT_FDCWD, path.as_ptr(), mode, ACCESS_FLAGS) == 0 }
- }
- 
- /// Reads a whole host file. Under a cancellable scope the read goes through
-diff --git a/crates/xfs/src/watch/inotify.rs b/crates/xfs/src/watch/inotify.rs
-index 451dfc7d..2989a72e 100644
---- a/crates/xfs/src/watch/inotify.rs
-+++ b/crates/xfs/src/watch/inotify.rs
-@@ -45,6 +45,21 @@ const ACCESSES: u32 = libc::IN_ACCESS | libc::IN_OPEN | libc::IN_CLOSE_NOWRITE;
- const BUFFER_BYTES: usize = 64 * 1024;
- const HEADER_BYTES: usize = mem::size_of::<libc::inotify_event>();
- 
-+/// bionic declares the watch descriptor as `u32` while the other Linux-like
-+/// targets take `i32`; the kernel reads an `int` either way.
-+#[cfg(target_os = "android")]
-+fn rm_watch(fd: libc::c_int, wd: i32) -> libc::c_int {
-+	// SAFETY: the descriptor comes from `inotify_add_watch` and is never
-+	// negative, so the unsigned widening is lossless.
-+	unsafe { libc::inotify_rm_watch(fd, wd.cast_unsigned()) }
-+}
-+
-+#[cfg(not(target_os = "android"))]
-+fn rm_watch(fd: libc::c_int, wd: i32) -> libc::c_int {
-+	// SAFETY: plain syscall on a live descriptor.
-+	unsafe { libc::inotify_rm_watch(fd, wd) }
-+}
-+
- /// The inotify mask as [`Flags`], without the path's type.
- fn translate(mask: u32) -> Flags {
- 	const TRANSLATION: [(u32, Flags); 10] = [
-@@ -258,8 +273,7 @@ impl State {
- 					Some(&next) => next == b'/',
- 				});
- 			if gone {
--				// SAFETY: plain syscall on a live descriptor.
--				unsafe { libc::inotify_rm_watch(inotify, wd) };
-+				rm_watch(inotify, wd);
- 			}
- 			!gone
- 		});
-@@ -368,8 +382,7 @@ impl State {
- 			// kernel confirms.
- 			let path = watch.path.clone();
- 			self.forget_below(&path, false);
--			// SAFETY: plain syscall on a live descriptor.
--			unsafe { libc::inotify_rm_watch(self.inotify.as_raw_fd(), wd) };
-+			rm_watch(self.inotify.as_raw_fd(), wd);
- 		}
- 		Ok(())
- 	}
 diff --git a/crates/natives/src/tts.rs b/crates/natives/src/tts.rs
 index d601f28..9dbbb78 100644
 --- a/crates/natives/src/tts.rs
@@ -1662,119 +1274,507 @@ index d601f28..9dbbb78 100644
 +		})
 +	}
 +}
-diff --git a/crates/natives/src/memory.rs b/crates/natives/src/memory.rs
-index da8e395..903727d 100644
---- a/crates/natives/src/memory.rs
-+++ b/crates/natives/src/memory.rs
-@@ -33,11 +33,11 @@ pub struct NativeWork(());
- /// Count a blocking native job as running until the guard drops.
- #[inline]
+diff --git a/crates/shell/src/bash/vm/builtins/zsh_mod_rlimits.rs b/crates/shell/src/bash/vm/builtins/zsh_mod_rlimits.rs
+index aab7845..96929b2 100644
+--- a/crates/shell/src/bash/vm/builtins/zsh_mod_rlimits.rs
++++ b/crates/shell/src/bash/vm/builtins/zsh_mod_rlimits.rs
+@@ -53,7 +53,7 @@ enum Kind {
+ 	/// `ZLIMTYPE_MICROSECONDS` (Linux's `RLIMIT_RTTIME`).
+ 	#[cfg_attr(
+ 		not(target_os = "linux"),
+-		allow(dead_code, reason = "RLIMIT_RTTIME exists only on Linux")
++		allow(dead_code, reason = "only the Linux resinfo table maps RLIMIT_RTTIME")
+ 	)]
+ 	Micro,
+ }
+@@ -83,8 +83,8 @@ const fn ri(
+ 	ResInfo { res, name, kind, unit, opt, descr }
+ }
+ 
+-/// zsh's `resinfo[]` on Linux, indexed by `RLIMIT_*` number.
+-#[cfg(target_os = "linux")]
++/// zsh's `resinfo[]` on Linux and Android, indexed by `RLIMIT_*` number.
++#[cfg(any(target_os = "linux", target_os = "android"))]
+ const RESINFO: &[ResInfo] = &[
+ 	ri(Rlimit::Cpu, "cputime", Kind::Time, 1, b't', "cpu time (seconds)"),
+ 	ri(Rlimit::Fsize, "filesize", Kind::Memory, 512, b'f', "file size (blocks)"),
+@@ -101,12 +101,13 @@ const RESINFO: &[ResInfo] = &[
+ 	ri(Rlimit::Msgqueue, "msgqueue", Kind::Number, 1, b'q', "bytes in POSIX msg queues"),
+ 	ri(Rlimit::Nice, "nice", Kind::Number, 1, b'e', "max nice"),
+ 	ri(Rlimit::Rtprio, "rt_priority", Kind::Number, 1, b'r', "max rt priority"),
++	#[cfg(target_os = "linux")]
+ 	ri(Rlimit::Rttime, "rt_time", Kind::Micro, 1, b'N', "rt cpu time (microseconds)"),
+ ];
+ 
+ /// zsh's `resinfo[]` on macOS (and the BSD layout it shares), indexed by
+ /// `RLIMIT_*` number; `RLIMIT_RSS` is `RLIMIT_AS` there.
+-#[cfg(not(target_os = "linux"))]
++#[cfg(not(any(target_os = "linux", target_os = "android")))]
+ const RESINFO: &[ResInfo] = &[
+ 	ri(Rlimit::Cpu, "cputime", Kind::Time, 1, b't', "cpu time (seconds)"),
+ 	ri(Rlimit::Fsize, "filesize", Kind::Memory, 512, b'f', "file size (blocks)"),
+diff --git a/crates/shell/src/bin/obash/fault.rs b/crates/shell/src/bin/obash/fault.rs
+index 1a9f773..c1f3966 100644
+--- a/crates/shell/src/bin/obash/fault.rs
++++ b/crates/shell/src/bin/obash/fault.rs
+@@ -1050,7 +1050,7 @@ mod os {
+ 	/// on failure. Linux re-executes `/proc/self/exe`, so a binary replaced
+ 	/// on disk meanwhile does not take over.
+ 	pub fn exec(args: &[OsString]) -> io::Error {
+-		let exe = if cfg!(target_os = "linux") {
++		let exe = if cfg!(any(target_os = "linux", target_os = "android")) {
+ 			PathBuf::from("/proc/self/exe")
+ 		} else {
+ 			match std::env::current_exe() {
+diff --git a/crates/shell/src/process/host.rs b/crates/shell/src/process/host.rs
+index 27afb8c..1b5cd75 100644
+--- a/crates/shell/src/process/host.rs
++++ b/crates/shell/src/process/host.rs
+@@ -662,9 +662,9 @@ pub fn ignored_on_entry() -> crate::bash::SigSet {
+ pub fn inherited_fds(embedded: bool) -> Vec<(i32, Box<dyn File>)> {
+ 	use std::os::fd::FromRawFd;
+ 
+-	#[cfg(target_os = "linux")]
++	#[cfg(any(target_os = "linux", target_os = "android"))]
+ 	let mut fds = open_fds();
+-	#[cfg(not(target_os = "linux"))]
++	#[cfg(not(any(target_os = "linux", target_os = "android")))]
+ 	let mut fds: Vec<i32> = {
+ 		let Ok(entries) = std::fs::read_dir("/dev/fd") else {
+ 			return Vec::new();
+@@ -707,7 +707,7 @@ pub fn inherited_fds(embedded: bool) -> Vec<(i32, Box<dyn File>)> {
+ 
+ /// Enumerate inherited descriptor candidates without libc's 32 KiB
+ /// directory buffer, which otherwise faults in unused startup pages.
+-#[cfg(target_os = "linux")]
++#[cfg(any(target_os = "linux", target_os = "android"))]
+ fn open_fds() -> Vec<i32> {
+ 	use std::os::fd::{AsRawFd, FromRawFd, OwnedFd};
+ 
+@@ -757,7 +757,7 @@ fn open_fds() -> Vec<i32> {
+ 	fds
+ }
+ 
+-#[cfg(all(test, target_os = "linux"))]
++#[cfg(all(test, any(target_os = "linux", target_os = "android")))]
+ #[test]
+ fn open_fds_spans_directory_batches() {
+ 	use std::os::fd::AsRawFd;
+diff --git a/crates/shell/src/process/signals.rs b/crates/shell/src/process/signals.rs
+index 200294c..cf09fb0 100644
+--- a/crates/shell/src/process/signals.rs
++++ b/crates/shell/src/process/signals.rs
+@@ -38,15 +38,15 @@ mod unix {
+ 		forgotten: Vec<i32>,
+ 	}
+ 
+-	/// Read Linux's disposition bitmap in one query, falling back to
+-	/// sigaction when procfs is unavailable or its status format changes.
+-	#[cfg(target_os = "linux")]
++	/// Read `/proc/self/status`'s disposition bitmap in one query, falling
++	/// back to sigaction when procfs is unavailable or its format changes.
++	#[cfg(any(target_os = "linux", target_os = "android"))]
+ 	fn ignored_from_proc() -> Option<SigSet> {
+ 		let file = std::fs::File::open("/proc/self/status").ok()?;
+ 		ignored_from_status(io::BufReader::new(file))
+ 	}
+ 
+-	#[cfg(target_os = "linux")]
++	#[cfg(any(target_os = "linux", target_os = "android"))]
+ 	fn ignored_from_status(mut input: impl io::BufRead) -> Option<SigSet> {
+ 		let mut line = Vec::new();
+ 		while input.read_until(b'\n', &mut line).ok()? != 0 {
+@@ -68,7 +68,7 @@ mod unix {
+ 		None
+ 	}
+ 
+-	#[cfg(all(test, target_os = "linux"))]
++	#[cfg(all(test, any(target_os = "linux", target_os = "android")))]
+ 	mod tests {
+ 		use super::*;
+ 
+@@ -109,7 +109,7 @@ mod unix {
+ 	impl Signals {
+ 		/// Signals ignored when the process started (inherited dispositions).
+ 		pub fn ignored() -> SigSet {
+-			#[cfg(target_os = "linux")]
++			#[cfg(any(target_os = "linux", target_os = "android"))]
+ 			if let Some(ignored) = ignored_from_proc() {
+ 				return ignored;
+ 			}
+diff --git a/crates/shell/src/proctree.rs b/crates/shell/src/proctree.rs
+index 9733435..c625d61 100644
+--- a/crates/shell/src/proctree.rs
++++ b/crates/shell/src/proctree.rs
+@@ -15,7 +15,7 @@ pub use omp_builtins::ProcessStatus;
+ 
+ use crate::cancel::CancelToken;
+ 
+-#[cfg(target_os = "linux")]
++#[cfg(any(target_os = "linux", target_os = "android"))]
+ mod platform {
+ 	use std::{
+ 		collections::HashSet,
+diff --git a/crates/shell/src/sys/proc.rs b/crates/shell/src/sys/proc.rs
+index 7614648..07d20c5 100644
+--- a/crates/shell/src/sys/proc.rs
++++ b/crates/shell/src/sys/proc.rs
+@@ -204,7 +204,7 @@ pub fn signal_each<'a>(procs: impl IntoIterator<Item = &'a ProcInfo>, sig: i32)
+ /// The command name may itself contain spaces and parentheses, so it ends at
+ /// the *last* `)`.
  #[cfg_attr(
--	not(all(target_os = "linux", target_env = "gnu")),
--	expect(clippy::missing_const_for_fn, reason = "only the glibc build calls into the allocator")
-+	not(any(all(target_os = "linux", target_env = "gnu"), target_os = "android")),
-+	expect(clippy::missing_const_for_fn, reason = "only glibc and android builds call into the allocator")
+-	not(target_os = "linux"),
++	not(any(target_os = "linux", target_os = "android")),
+ 	allow(dead_code, reason = "Linux-only outside tests; the parser is tested everywhere")
  )]
- pub fn native_work() -> NativeWork {
--	#[cfg(all(target_os = "linux", target_env = "gnu"))]
-+	#[cfg(any(all(target_os = "linux", target_env = "gnu"), target_os = "android"))]
- 	allocator::begin();
- 	NativeWork(())
- }
-@@ -45,7 +45,7 @@ pub fn native_work() -> NativeWork {
- impl Drop for NativeWork {
- 	#[inline]
- 	fn drop(&mut self) {
--		#[cfg(all(target_os = "linux", target_env = "gnu"))]
-+		#[cfg(any(all(target_os = "linux", target_env = "gnu"), target_os = "android"))]
- 		allocator::end();
- 	}
- }
-@@ -54,11 +54,11 @@ impl Drop for NativeWork {
- /// after the next quiet period.
- #[inline]
+ fn split_stat(line: &[u8]) -> Option<(&[u8], impl Iterator<Item = &[u8]>)> {
+@@ -222,7 +222,7 @@ fn split_stat(line: &[u8]) -> Option<(&[u8], impl Iterator<Item = &[u8]>)> {
+ 
+ /// Parse a Linux `/proc/<pid>/stat` line.
  #[cfg_attr(
--	not(all(target_os = "linux", target_env = "gnu")),
--	expect(clippy::missing_const_for_fn, reason = "only the glibc build calls into the allocator")
-+	not(any(all(target_os = "linux", target_env = "gnu"), target_os = "android")),
-+	expect(clippy::missing_const_for_fn, reason = "only glibc and android builds call into the allocator")
+-	not(target_os = "linux"),
++	not(any(target_os = "linux", target_os = "android")),
+ 	allow(dead_code, reason = "Linux-only outside tests; the parser is tested everywhere")
  )]
- pub fn released() {
--	#[cfg(all(target_os = "linux", target_env = "gnu"))]
-+	#[cfg(any(all(target_os = "linux", target_env = "gnu"), target_os = "android"))]
- 	allocator::settled();
+ fn parse_stat(pid: i32, line: &[u8]) -> Option<ProcInfo> {
+@@ -249,7 +249,7 @@ fn parse_stat(pid: i32, line: &[u8]) -> Option<ProcInfo> {
+ 	})
  }
  
-@@ -109,7 +109,7 @@ impl<T: napi::bindgen_prelude::ToNapiValue> napi::bindgen_prelude::ToNapiValue f
- 	}
- }
- 
--#[cfg(any(all(target_os = "linux", target_env = "gnu"), test))]
-+#[cfg(any(all(target_os = "linux", target_env = "gnu"), target_os = "android", test))]
- mod allocator {
- 	use std::time::Duration;
- 
-@@ -118,7 +118,7 @@ mod allocator {
- 	/// Quiet time after the last job before trimming: long enough to skip the
- 	/// gaps inside a burst of tool calls, short enough to trim while the agent
- 	/// waits on the model or the user.
--	#[cfg(all(target_os = "linux", target_env = "gnu"))]
-+	#[cfg(any(all(target_os = "linux", target_env = "gnu"), target_os = "android"))]
- 	const QUIET_PERIOD: Duration = Duration::from_secs(5);
- 
- 	/// Running jobs and how much finished work the last trim covered.
-@@ -200,10 +200,10 @@ mod allocator {
- 		}
+-#[cfg(target_os = "linux")]
++#[cfg(any(target_os = "linux", target_os = "android"))]
+ mod sys {
+ 	use std::{
+ 		fs,
+@@ -316,13 +316,26 @@ mod sys {
+ 		Ok(unsafe { OwnedFd::from_raw_fd(fd as i32) })
  	}
  
--	#[cfg(all(target_os = "linux", target_env = "gnu"))]
-+	#[cfg(any(all(target_os = "linux", target_env = "gnu"), target_os = "android"))]
- 	static TRIMMER: Trimmer = Trimmer::new();
- 
--	#[cfg(all(target_os = "linux", target_env = "gnu"))]
-+	#[cfg(any(all(target_os = "linux", target_env = "gnu"), target_os = "android"))]
- 	pub(super) fn begin() {
- 		static STARTED: std::sync::Once = std::sync::Once::new();
- 		STARTED.call_once(|| {
-@@ -218,23 +218,36 @@ mod allocator {
- 		TRIMMER.begin();
- 	}
- 
--	#[cfg(all(target_os = "linux", target_env = "gnu"))]
-+	#[cfg(any(all(target_os = "linux", target_env = "gnu"), target_os = "android"))]
- 	pub(super) fn end() {
- 		TRIMMER.end();
- 	}
- 
--	#[cfg(all(target_os = "linux", target_env = "gnu"))]
-+	#[cfg(any(all(target_os = "linux", target_env = "gnu"), target_os = "android"))]
- 	pub(super) fn settled() {
- 		TRIMMER.settled();
- 	}
- 
--	#[cfg(all(target_os = "linux", target_env = "gnu"))]
-+	#[cfg(target_os = "android")]
-+	const M_PURGE: libc::c_int = -101;
-+
-+	#[cfg(target_os = "android")]
-+	unsafe extern "C" {
-+		fn mallopt(param: libc::c_int, value: libc::c_int) -> libc::c_int;
++	/// Whether this process may call `pidfd_open`. The API-level query lives
++	/// with the syscall itself, in `omp_builtins::proc_sys`, so the policy has
++	/// one definition: Android traps the call with SIGSYS before API 31.
++	fn pidfd_supported() -> bool {
++		omp_builtins::proc_sys::pidfd_open_supported()
 +	}
 +
-+	#[cfg(any(all(target_os = "linux", target_env = "gnu"), target_os = "android"))]
- 	fn release_unused_pages() {
--		// SAFETY: malloc_trim is thread-safe, accepts any padding size, and only
--		// releases free allocator pages; live allocations remain valid.
-+		// SAFETY: malloc_trim / mallopt(M_PURGE, 0) are thread-safe and only
-+		// release unused allocator pages; live allocations remain valid.
-+		#[cfg(all(target_os = "linux", target_env = "gnu"))]
- 		unsafe {
- 			libc::malloc_trim(0);
- 		}
+ 	pub fn signal_pinned(p: &ProcInfo, sig: i32) -> io::Result<bool> {
+-		let pidfd = match pidfd_open(p.pid) {
+-			Ok(fd) => Some(fd),
+-			Err(e) if e.raw_os_error() == Some(libc::ESRCH) => return Ok(false),
+-			// Kernels before 5.3: fall back to a start-time recheck.
+-			Err(e) if e.raw_os_error() == Some(libc::ENOSYS) => None,
+-			Err(e) => return Err(e),
++		let pidfd = if pidfd_supported() {
++			match pidfd_open(p.pid) {
++				Ok(fd) => Some(fd),
++				Err(e) if e.raw_os_error() == Some(libc::ESRCH) => return Ok(false),
++				// Kernels before 5.3: fall back to a start-time recheck.
++				Err(e) if e.raw_os_error() == Some(libc::ENOSYS) => None,
++				Err(e) => return Err(e),
++			}
++		} else {
++			// Android before 12: kill(2) after the start-time recheck, the
++			// same window the pre-pidfd fallback accepts.
++			None
+ 		};
+ 		// With the pidfd open the pid cannot be reused for another process
+ 		// while we check that it still names the scanned one.
+diff --git a/crates/shell/src/sys/ready.rs b/crates/shell/src/sys/ready.rs
+index 48d68d2..4ac3739 100644
+--- a/crates/shell/src/sys/ready.rs
++++ b/crates/shell/src/sys/ready.rs
+@@ -44,11 +44,11 @@ pub const WRITE: i16 = libc::POLLOUT;
+ 
+ /// Bytes a write may carry after [`now`] reported `WRITE` without risking a
+ /// wait: `PIPE_BUF` (POSIX: a pipe that polls writable takes this much).
+-#[cfg(target_os = "linux")]
++#[cfg(any(target_os = "linux", target_os = "android"))]
+ pub const WRITE_CHUNK: usize = libc::PIPE_BUF;
+ /// Bytes a write may carry after [`now`] reported `WRITE` without risking a
+ /// wait: `PIPE_BUF` of `<sys/syslimits.h>`.
+-#[cfg(not(target_os = "linux"))]
++#[cfg(not(any(target_os = "linux", target_os = "android")))]
+ pub const WRITE_CHUNK: usize = 512;
+ 
+ /// Whether `fd` is ready for `events` right now (also when it hung up or
+diff --git a/crates/shell/src/sys/rlimit.rs b/crates/shell/src/sys/rlimit.rs
+index f8a28ae..f558bf9 100644
+--- a/crates/shell/src/sys/rlimit.rs
++++ b/crates/shell/src/sys/rlimit.rs
+@@ -31,18 +31,23 @@ pub(crate) const fn resource(r: Rlimit) -> Option<Resource> {
+ 		Rlimit::Nproc => libc::RLIMIT_NPROC,
+ 		Rlimit::Nofile => libc::RLIMIT_NOFILE,
+ 		Rlimit::Vmem => libc::RLIMIT_AS,
+-		#[cfg(target_os = "linux")]
++		#[cfg(any(target_os = "linux", target_os = "android"))]
+ 		Rlimit::Locks => libc::RLIMIT_LOCKS,
+-		#[cfg(target_os = "linux")]
++		#[cfg(any(target_os = "linux", target_os = "android"))]
+ 		Rlimit::Sigpending => libc::RLIMIT_SIGPENDING,
+-		#[cfg(target_os = "linux")]
++		#[cfg(any(target_os = "linux", target_os = "android"))]
+ 		Rlimit::Msgqueue => libc::RLIMIT_MSGQUEUE,
+-		#[cfg(target_os = "linux")]
++		#[cfg(any(target_os = "linux", target_os = "android"))]
+ 		Rlimit::Nice => libc::RLIMIT_NICE,
+-		#[cfg(target_os = "linux")]
++		#[cfg(any(target_os = "linux", target_os = "android"))]
+ 		Rlimit::Rtprio => libc::RLIMIT_RTPRIO,
+ 		#[cfg(target_os = "linux")]
+ 		Rlimit::Rttime => libc::RLIMIT_RTTIME,
++		// bionic exposes `RLIMIT_RTTIME` (15) through `linux/resource.h`, but
++		// the `libc` crate declares no Android constant for it, and the engine
++		// maps only the resources it can name.
 +		#[cfg(target_os = "android")]
-+		unsafe {
-+			let _ = mallopt(M_PURGE, 0);
-+		}
++		Rlimit::Rttime => return None,
+ 		_ => return None,
+ 	})
+ }
+@@ -120,12 +125,15 @@ mod tests {
+ 		for r in [Rlimit::Npts, Rlimit::Kqueues, Rlimit::Sbsize, Rlimit::Threads, Rlimit::Swap] {
+ 			assert!(!mapped.contains(&r), "{r:?} is FreeBSD-only");
+ 		}
+-		let linux_only = [Rlimit::Locks, Rlimit::Rtprio, Rlimit::Rttime];
++		let android_limits = [Rlimit::Locks, Rlimit::Rtprio];
+ 		assert!(
+-			linux_only
++			android_limits
+ 				.iter()
+-				.all(|r| mapped.contains(r) == cfg!(target_os = "linux"))
++				.all(|r| mapped.contains(r) == cfg!(any(target_os = "linux", target_os = "android")))
+ 		);
++		// bionic exposes `RLIMIT_RTTIME` (15) through `linux/resource.h`, but the
++		// `libc` crate has no Android constant, so only the Linux table maps it.
++		assert_eq!(mapped.contains(&Rlimit::Rttime), cfg!(target_os = "linux"));
+ 		assert_eq!(get(Rlimit::Swap).unwrap_err().kind(), io::ErrorKind::Unsupported);
  	}
  
- 	#[cfg(test)]
+diff --git a/crates/shell/src/sys/socket.rs b/crates/shell/src/sys/socket.rs
+index 1744fb7..2390340 100644
+--- a/crates/shell/src/sys/socket.rs
++++ b/crates/shell/src/sys/socket.rs
+@@ -378,6 +378,11 @@ fn lookup(host: &str, family: IpFamily) -> io::Result<Vec<IpAddr>> {
+ fn reverse(addr: IpAddr) -> Option<BString> {
+ 	let (ss, len) = to_c(&SockAddr::Inet(SocketAddr::new(addr, 0)));
+ 	let mut host = [0 as libc::c_char; 1025];
++	// bionic takes `size_t` lengths where glibc takes `socklen_t`.
++	#[cfg(target_os = "android")]
++	let host_len = host.len();
++	#[cfg(not(target_os = "android"))]
++	let host_len = host.len() as libc::socklen_t;
+ 	// SAFETY: a valid address of `len` bytes and a host buffer of its
+ 	// stated size; no service buffer.
+ 	let rc = unsafe {
+@@ -385,7 +390,7 @@ fn reverse(addr: IpAddr) -> Option<BString> {
+ 			(&raw const ss).cast(),
+ 			len,
+ 			host.as_mut_ptr(),
+-			host.len() as libc::socklen_t,
++			host_len,
+ 			std::ptr::null_mut(),
+ 			0,
+ 			libc::NI_NAMEREQD,
+diff --git a/crates/shell/src/sys/spawn/unix.rs b/crates/shell/src/sys/spawn/unix.rs
+index 7349c8f..d5973d6 100644
+--- a/crates/shell/src/sys/spawn/unix.rs
++++ b/crates/shell/src/sys/spawn/unix.rs
+@@ -74,9 +74,9 @@ use crate::{
+ };
+ 
+ /// Include Linux realtime signal 64; macOS has only signals 1 through 31.
+-#[cfg(target_os = "linux")]
++#[cfg(any(target_os = "linux", target_os = "android"))]
+ const NSIG: usize = 65;
+-#[cfg(not(target_os = "linux"))]
++#[cfg(not(any(target_os = "linux", target_os = "android")))]
+ const NSIG: usize = 32;
+ 
+ /// Waiter and escalation threads only wait and signal.
+diff --git a/crates/shell/src/sys/tty.rs b/crates/shell/src/sys/tty.rs
+index c588279..f30de2c 100644
+--- a/crates/shell/src/sys/tty.rs
++++ b/crates/shell/src/sys/tty.rs
+@@ -51,7 +51,7 @@ mod unix {
+ 		(TermFlag::Inlcr, Field::I, libc::INLCR),
+ 		(TermFlag::Igncr, Field::I, libc::IGNCR),
+ 		(TermFlag::Icrnl, Field::I, libc::ICRNL),
+-		#[cfg(target_os = "linux")]
++		#[cfg(any(target_os = "linux", target_os = "android"))]
+ 		(TermFlag::Iuclc, Field::I, libc::IUCLC),
+ 		(TermFlag::Ixon, Field::I, libc::IXON),
+ 		(TermFlag::Ixany, Field::I, libc::IXANY),
+@@ -59,7 +59,7 @@ mod unix {
+ 		(TermFlag::Imaxbel, Field::I, libc::IMAXBEL),
+ 		(TermFlag::Iutf8, Field::I, IUTF8),
+ 		(TermFlag::Opost, Field::O, libc::OPOST),
+-		#[cfg(target_os = "linux")]
++		#[cfg(any(target_os = "linux", target_os = "android"))]
+ 		(TermFlag::Olcuc, Field::O, libc::OLCUC),
+ 		(TermFlag::Onlcr, Field::O, libc::ONLCR),
+ 		(TermFlag::Ocrnl, Field::O, libc::OCRNL),
+@@ -74,7 +74,7 @@ mod unix {
+ 		(TermFlag::Crtscts, Field::C, libc::CRTSCTS),
+ 		(TermFlag::Isig, Field::L, libc::ISIG),
+ 		(TermFlag::Icanon, Field::L, libc::ICANON),
+-		#[cfg(target_os = "linux")]
++		#[cfg(any(target_os = "linux", target_os = "android"))]
+ 		(TermFlag::Xcase, Field::L, libc::XCASE),
+ 		(TermFlag::Echo, Field::L, libc::ECHO),
+ 		(TermFlag::Echoe, Field::L, libc::ECHOE),
+@@ -92,9 +92,9 @@ mod unix {
+ 	];
+ 
+ 	/// `IUTF8` (not in every libc target module).
+-	#[cfg(target_os = "linux")]
++	#[cfg(any(target_os = "linux", target_os = "android"))]
+ 	const IUTF8: libc::tcflag_t = 0o040000;
+-	#[cfg(not(target_os = "linux"))]
++	#[cfg(not(any(target_os = "linux", target_os = "android")))]
+ 	const IUTF8: libc::tcflag_t = libc::IUTF8;
+ 
+ 	/// The platform's `c_cc` index for each [`CtlChar`] it has.
+@@ -109,26 +109,26 @@ mod unix {
+ 		(CtlChar::Start, libc::VSTART),
+ 		(CtlChar::Stop, libc::VSTOP),
+ 		(CtlChar::Susp, libc::VSUSP),
+-		#[cfg(not(target_os = "linux"))]
++		#[cfg(not(any(target_os = "linux", target_os = "android")))]
+ 		(CtlChar::Dsusp, libc::VDSUSP),
+ 		(CtlChar::Lnext, libc::VLNEXT),
+ 		(CtlChar::Werase, libc::VWERASE),
+ 		(CtlChar::Reprint, libc::VREPRINT),
+ 		(CtlChar::Discard, libc::VDISCARD),
+-		#[cfg(not(target_os = "linux"))]
++		#[cfg(not(any(target_os = "linux", target_os = "android")))]
+ 		(CtlChar::Status, libc::VSTATUS),
+-		#[cfg(target_os = "linux")]
++		#[cfg(any(target_os = "linux", target_os = "android"))]
+ 		(CtlChar::Swtc, libc::VSWTC),
+ 	];
+ 
+ 	/// `_POSIX_VDISABLE`.
+-	#[cfg(target_os = "linux")]
++	#[cfg(any(target_os = "linux", target_os = "android"))]
+ 	const VDISABLE: libc::cc_t = 0;
+-	#[cfg(not(target_os = "linux"))]
++	#[cfg(not(any(target_os = "linux", target_os = "android")))]
+ 	const VDISABLE: libc::cc_t = 0xff;
+ 
+ 	/// Linux encodes speeds as `B…` codes; `(code, baud)`.
+-	#[cfg(target_os = "linux")]
++	#[cfg(any(target_os = "linux", target_os = "android"))]
+ 	const SPEEDS: &[(libc::speed_t, u32)] = &[
+ 		(libc::B0, 0),
+ 		(libc::B50, 50),
+@@ -163,22 +163,22 @@ mod unix {
+ 		(libc::B4000000, 4_000_000),
+ 	];
+ 
+-	#[cfg(target_os = "linux")]
++	#[cfg(any(target_os = "linux", target_os = "android"))]
+ 	fn baud(code: libc::speed_t) -> u32 {
+ 		SPEEDS.iter().find(|s| s.0 == code).map_or(0, |s| s.1)
+ 	}
+ 
+-	#[cfg(target_os = "linux")]
++	#[cfg(any(target_os = "linux", target_os = "android"))]
+ 	fn code(baud: u32) -> Option<libc::speed_t> {
+ 		SPEEDS.iter().find(|s| s.1 == baud).map(|s| s.0)
+ 	}
+ 
+-	#[cfg(not(target_os = "linux"))]
++	#[cfg(not(any(target_os = "linux", target_os = "android")))]
+ 	fn baud(code: libc::speed_t) -> u32 {
+ 		u32::try_from(code).unwrap_or(u32::MAX)
+ 	}
+ 
+-	#[cfg(not(target_os = "linux"))]
++	#[cfg(not(any(target_os = "linux", target_os = "android")))]
+ 	fn code(baud: u32) -> libc::speed_t {
+ 		libc::speed_t::from(baud)
+ 	}
+@@ -266,9 +266,9 @@ mod unix {
+ 		os.c_cc[libc::VMIN] = t.min;
+ 		os.c_cc[libc::VTIME] = t.time;
+ 		// An unknown speed keeps the encoding's.
+-		#[cfg(target_os = "linux")]
++		#[cfg(any(target_os = "linux", target_os = "android"))]
+ 		let (ispeed, ospeed) = (code(t.ispeed), code(t.ospeed));
+-		#[cfg(not(target_os = "linux"))]
++		#[cfg(not(any(target_os = "linux", target_os = "android")))]
+ 		let (ispeed, ospeed) = (Some(code(t.ispeed)), Some(code(t.ospeed)));
+ 		if let Some(i) = ispeed {
+ 			// SAFETY: `os` is a valid termios.
+diff --git a/crates/vfs/src/fs.rs b/crates/vfs/src/fs.rs
+index 9e4b2e0..b3cc62b 100644
+--- a/crates/vfs/src/fs.rs
++++ b/crates/vfs/src/fs.rs
+@@ -593,8 +593,21 @@ fn may_access(path: &Path, mode: libc::c_int) -> bool {
+ 	let Ok(path) = std::ffi::CString::new(path.as_os_str().as_bytes()) else {
+ 		return false;
+ 	};
++	// bionic rejects every nonzero faccessat flag with EINVAL, so its flags=0
++	// path checks real IDs. That matches the effective-ID contract only when
++	// real and effective IDs agree (the normal Termux case); fail closed
++	// otherwise — release is best-effort and stays blocked instead.
++	// SAFETY: the get*id calls take no arguments and never fail.
++	#[cfg(target_os = "android")]
++	if unsafe { libc::getuid() != libc::geteuid() || libc::getgid() != libc::getegid() } {
++		return false;
++	}
++	#[cfg(target_os = "android")]
++	const ACCESS_FLAGS: libc::c_int = 0;
++	#[cfg(not(target_os = "android"))]
++	const ACCESS_FLAGS: libc::c_int = libc::AT_EACCESS;
+ 	// SAFETY: `path` is a NUL-terminated string alive for the call.
+-	unsafe { libc::faccessat(libc::AT_FDCWD, path.as_ptr(), mode, libc::AT_EACCESS) == 0 }
++	unsafe { libc::faccessat(libc::AT_FDCWD, path.as_ptr(), mode, ACCESS_FLAGS) == 0 }
+ }
+ 
+ /// Reads a whole host file. Under a cancellable scope the read goes through
+diff --git a/crates/xfs/src/watch/inotify.rs b/crates/xfs/src/watch/inotify.rs
+index 451dfc7..2989a72 100644
+--- a/crates/xfs/src/watch/inotify.rs
++++ b/crates/xfs/src/watch/inotify.rs
+@@ -45,6 +45,21 @@ const ACCESSES: u32 = libc::IN_ACCESS | libc::IN_OPEN | libc::IN_CLOSE_NOWRITE;
+ const BUFFER_BYTES: usize = 64 * 1024;
+ const HEADER_BYTES: usize = mem::size_of::<libc::inotify_event>();
+ 
++/// bionic declares the watch descriptor as `u32` while the other Linux-like
++/// targets take `i32`; the kernel reads an `int` either way.
++#[cfg(target_os = "android")]
++fn rm_watch(fd: libc::c_int, wd: i32) -> libc::c_int {
++	// SAFETY: the descriptor comes from `inotify_add_watch` and is never
++	// negative, so the unsigned widening is lossless.
++	unsafe { libc::inotify_rm_watch(fd, wd.cast_unsigned()) }
++}
++
++#[cfg(not(target_os = "android"))]
++fn rm_watch(fd: libc::c_int, wd: i32) -> libc::c_int {
++	// SAFETY: plain syscall on a live descriptor.
++	unsafe { libc::inotify_rm_watch(fd, wd) }
++}
++
+ /// The inotify mask as [`Flags`], without the path's type.
+ fn translate(mask: u32) -> Flags {
+ 	const TRANSLATION: [(u32, Flags); 10] = [
+@@ -258,8 +273,7 @@ impl State {
+ 					Some(&next) => next == b'/',
+ 				});
+ 			if gone {
+-				// SAFETY: plain syscall on a live descriptor.
+-				unsafe { libc::inotify_rm_watch(inotify, wd) };
++				rm_watch(inotify, wd);
+ 			}
+ 			!gone
+ 		});
+@@ -368,8 +382,7 @@ impl State {
+ 			// kernel confirms.
+ 			let path = watch.path.clone();
+ 			self.forget_below(&path, false);
+-			// SAFETY: plain syscall on a live descriptor.
+-			unsafe { libc::inotify_rm_watch(self.inotify.as_raw_fd(), wd) };
++			rm_watch(self.inotify.as_raw_fd(), wd);
+ 		}
+ 		Ok(())
+ 	}
