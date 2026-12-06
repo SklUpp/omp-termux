@@ -1555,7 +1555,7 @@ index 7717cbd..8bc95a0 100644
 +		expect(await h.run("/copy code")).toBe(true);
 +		expect(h.showWarning).toHaveBeenCalledWith("Copy failed: no clipboard channel");
 +		expect(h.showStatus).not.toHaveBeenCalledWith("Copied code block to clipboard");
-+		expect(h.composer.setText).toHaveBeenCalledWith("");
++		expect(h.composer.clearDraft).toHaveBeenCalledWith({ recall: false });
 +	});
 +
  	it("creates and copies the session's local:// directory with /copy local", async () => {
