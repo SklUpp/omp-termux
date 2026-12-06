@@ -133,4 +133,34 @@ describe("openPath", () => {
 		expect(warnSpy.mock.calls[0]?.[1]).toMatchObject({ code: "ENOENT", target: "mailto:" });
 		expect(warnSpy.mock.calls[1]?.[1]).toMatchObject({ target: "C:\\notes\\a#b.html" });
 	});
+
+	it("routes URLs to termux-open-url and file targets to termux-open on android", () => {
+		setPlatform("android");
+		vi.spyOn(piUtils, "$which").mockImplementation(command =>
+			command === "termux-open-url" || command === "termux-open"
+				? `/data/data/com.termux/files/usr/bin/${command}`
+				: null,
+		);
+		const spawn = spySpawn();
+
+		openPath("https://example.com/auth?code=1");
+		openPath("file:///data/data/com.termux/files/home/report.html");
+		openPath("/data/data/com.termux/files/home/notes.md");
+
+		expect(spawn.cmds()).toEqual([
+			["termux-open-url", "https://example.com/auth?code=1"],
+			["termux-open", "/data/data/com.termux/files/home/report.html"],
+			["termux-open", "/data/data/com.termux/files/home/notes.md"],
+		]);
+	});
+
+	it("falls back to xdg-open on android when Termux openers are unavailable", () => {
+		setPlatform("android");
+		vi.spyOn(piUtils, "$which").mockReturnValue(null);
+		const spawn = spySpawn();
+
+		openPath("https://example.com");
+
+		expect(spawn.cmds()).toEqual([["xdg-open", "https://example.com"]]);
+	});
 });
