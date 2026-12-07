@@ -335,7 +335,7 @@ index dd4283f..27063db 100644
  		this.register(new CfgProtocolHandler());
  		this.register(new SshProtocolHandler());
  		// Reserved OMP-owned security-analysis namespace; vendor adapters normalize into its store.
-diff --git s6/packages/coding-agent/src/internal-urls/worktree-protocol.ts s6/packages/coding-agent/src/internal-urls/worktree-protocol.ts
+diff --git s6b/packages/coding-agent/src/internal-urls/worktree-protocol.ts s6b/packages/coding-agent/src/internal-urls/worktree-protocol.ts
 new file mode 100644
 index 0000000..429b37c
 --- /dev/null
@@ -442,7 +442,7 @@ index 0000000..429b37c
 +	}
 +	return id;
 +}
-diff --git s6/packages/coding-agent/src/prompts/internal-urls/worktree.md s6/packages/coding-agent/src/prompts/internal-urls/worktree.md
+diff --git s6b/packages/coding-agent/src/prompts/internal-urls/worktree.md s6b/packages/coding-agent/src/prompts/internal-urls/worktree.md
 new file mode 100644
 index 0000000..c41f9b6
 --- /dev/null
@@ -854,7 +854,7 @@ index 903a821..e450f86 100644
  	isolated?: boolean;
  	/** Work-pool yield items of the last model call; revival restores them so the yield tool matches. Absent when none. */
  	workPoolYieldItems?: WorkPoolYieldItem[];
-diff --git s6/packages/coding-agent/src/task/deferred-integration.ts s6/packages/coding-agent/src/task/deferred-integration.ts
+diff --git s6b/packages/coding-agent/src/task/deferred-integration.ts s6b/packages/coding-agent/src/task/deferred-integration.ts
 new file mode 100644
 index 0000000..57c6987
 --- /dev/null
@@ -2496,7 +2496,7 @@ index ef62266..4532c72 100644
  		}
  		return { summary, changesApplied, hadAnyChanges, mergedBranchForNestedPatches: false };
 diff --git a/packages/coding-agent/src/task/persisted-revive.ts b/packages/coding-agent/src/task/persisted-revive.ts
-index 40bb9ea..f5b5b1b 100644
+index 40bb9ea..d7e2c2b 100644
 --- a/packages/coding-agent/src/task/persisted-revive.ts
 +++ b/packages/coding-agent/src/task/persisted-revive.ts
 @@ -1,6 +1,6 @@
@@ -2648,6 +2648,24 @@ index 40bb9ea..f5b5b1b 100644
  	};
  }
  
+@@ -453,7 +512,7 @@ export async function revivePersistedSubagent(spec: PersistedReviveSpec, expecte
+ 
+ 	let session: AgentSession;
+ 	try {
+-		const cwd = spec.root.sessionManager.getCwd();
++		const cwd = spec.workspaceDir ?? spec.root.sessionManager.getCwd();
+ 		// A list its spawn narrowed comes back as that fixed list; without one, the session rediscovers every skill.
+ 		const skills =
+ 			init.skills &&
+@@ -510,7 +569,7 @@ export async function revivePersistedSubagent(spec: PersistedReviveSpec, expecte
+ 			restrictToolNames: restrictToolNames || undefined,
+ 			allowRestrictedExtensionTools: spec.allowRestrictedExtensionTools,
+ 			requireYieldTool: usesYield(init.outputSchema),
+-			systemPrompt: () => [...init.systemPrompt],
++			systemPrompt: () => [...(spec.systemPrompt ?? init.systemPrompt)],
+ 			skills,
+ 			// Inherit current owner policy, never extension authority from a transcript.
+ 			extensionRoots: spec.extensionRoots,
 @@ -583,7 +642,10 @@ export async function revivePersistedSubagent(spec: PersistedReviveSpec, expecte
  	registry.syncSessionStatus(ref.id, session);
  	attachIrcWakeTurnMonitor(session, {
@@ -3850,7 +3868,7 @@ index 1c659cc..fc529b5 100644
  	};
  }
  
-diff --git s6/packages/coding-agent/test/cli/worktree-release-isolation.test.ts s6/packages/coding-agent/test/cli/worktree-release-isolation.test.ts
+diff --git s6b/packages/coding-agent/test/cli/worktree-release-isolation.test.ts s6b/packages/coding-agent/test/cli/worktree-release-isolation.test.ts
 new file mode 100644
 index 0000000..466b7a2
 --- /dev/null
@@ -4204,7 +4222,7 @@ index 0000000..466b7a2
 +		expect(result.stderr.toString()).toContain("Cannot release");
 +	});
 +});
-diff --git s6/packages/coding-agent/test/fixtures/isolation-lease-child.ts s6/packages/coding-agent/test/fixtures/isolation-lease-child.ts
+diff --git s6b/packages/coding-agent/test/fixtures/isolation-lease-child.ts s6b/packages/coding-agent/test/fixtures/isolation-lease-child.ts
 new file mode 100644
 index 0000000..2da7523
 --- /dev/null
@@ -4243,7 +4261,7 @@ index 0000000..2da7523
 +} else {
 +	throw new Error(`Unknown mode ${mode}`);
 +}
-diff --git s6/packages/coding-agent/test/task/deferred-integration.test.ts s6/packages/coding-agent/test/task/deferred-integration.test.ts
+diff --git s6b/packages/coding-agent/test/task/deferred-integration.test.ts s6b/packages/coding-agent/test/task/deferred-integration.test.ts
 new file mode 100644
 index 0000000..beb559c
 --- /dev/null
@@ -4907,7 +4925,7 @@ index ccbd3be..f4c8479 100644
  		openWorkspace: nativeWorkspace(undefined),
  		agentId: id,
  		mergeMode: "branch",
-diff --git s6/packages/coding-agent/test/task/isolation-retained.test.ts s6/packages/coding-agent/test/task/isolation-retained.test.ts
+diff --git s6b/packages/coding-agent/test/task/isolation-retained.test.ts s6b/packages/coding-agent/test/task/isolation-retained.test.ts
 new file mode 100644
 index 0000000..f919153
 --- /dev/null

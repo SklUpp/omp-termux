@@ -69,10 +69,10 @@ auditable on every refresh:
 |---|---|---|---|---|
 | `01-bionic-rust.patch` | 30 | 617 | 202 | 0 |
 | `02-native-ipc.patch` | 7 | 550 | 38 | 0 |
-| `03-termux-api.patch` | 26 | 1865 | 125 | 6 |
-| `04-repo-root.patch` | 8 | 98 | 36 | 1 |
+| `03-termux-api.patch` | 25 | 1841 | 125 | 5 |
+| `04-repo-root.patch` | 7 | 98 | 12 | 1 |
 | `05-android-motion.patch` | 1 | 5 | 1 | 0 |
-| `90-isolation-retained.patch` | 37 | 5033 | 171 | 7 |
+| `90-isolation-retained.patch` | 37 | 5035 | 173 | 7 |
 
 `04` is repoRoot only, and `90` is the diff from the standard result to the
 full tree, so the standard profile stays self-contained: no file in `04` may

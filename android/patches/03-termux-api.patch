@@ -215,36 +215,6 @@ index 57bb35c..c9a4a8e 100644
 +		void sendAndroidNotification("omp", "Complete").catch(() => {});
  	}
  }
-diff --git s3/packages/coding-agent/src/modes/controllers/input-controller.ts.rej s3/packages/coding-agent/src/modes/controllers/input-controller.ts.rej
-new file mode 100644
-index 0000000..48b7160
---- /dev/null
-+++ b/packages/coding-agent/src/modes/controllers/input-controller.ts.rej
-@@ -0,0 +1,24 @@
-+diff a/packages/coding-agent/src/modes/controllers/input-controller.ts b/packages/coding-agent/src/modes/controllers/input-controller.ts	(rejected hunks)
-+@@ -3276,14 +3276,14 @@ export class InputController {
-+ 			this.ctx.showStatus("Nothing to copy");
-+ 			return;
-+ 		}
-+-		try {
-+-			copyToClipboard(text);
-+-			const sanitized = sanitizeText(text);
-+-			const preview = sanitized.length > 30 ? `${sanitized.slice(0, 30)}...` : sanitized;
-+-			this.ctx.showStatus(`${label}: ${preview}`);
-+-		} catch {
-+-			this.ctx.showWarning("Failed to copy to clipboard");
-+-		}
-++		const sanitized = sanitizeText(text);
-++		const preview = sanitized.length > 30 ? `${sanitized.slice(0, 30)}...` : sanitized;
-++		// `copyToClipboard` settles asynchronously; report the outcome instead of
-++		// claiming success before the clipboard backend has run.
-++		copyToClipboard(text).then(
-++			() => this.ctx.showStatus(`${label}: ${preview}`),
-++			() => this.ctx.showWarning("Failed to copy to clipboard"),
-++		);
-+ 	}
-+ 
-+ 	cycleThinkingLevel(): void {
 diff --git a/packages/coding-agent/src/modes/controllers/selector-controller.ts b/packages/coding-agent/src/modes/controllers/selector-controller.ts
 index 614fd2f..d220791 100644
 --- a/packages/coding-agent/src/modes/controllers/selector-controller.ts
@@ -631,7 +601,7 @@ index c916bd4..e42d9f6 100644
  		case "win32": {
  			const programFiles = process.env.ProgramFiles ?? "C:\\Program Files";
  			const programFilesX86 = process.env["ProgramFiles(x86)"] ?? "C:\\Program Files (x86)";
-diff --git s3/packages/coding-agent/src/utils/android-helpers.ts s3/packages/coding-agent/src/utils/android-helpers.ts
+diff --git a/packages/coding-agent/src/utils/android-helpers.ts b/packages/coding-agent/src/utils/android-helpers.ts
 new file mode 100644
 index 0000000..18428b8
 --- /dev/null
@@ -995,7 +965,7 @@ index 85281db..c0afcf6 100644
  		default: {
  			const wslPath = getExistingWslLocalPath(urlOrPath);
  			cmd = wslPath ? ["wslview", wslPath] : ["xdg-open", urlOrPath];
-diff --git s3/packages/coding-agent/test/android-helpers.test.ts s3/packages/coding-agent/test/android-helpers.test.ts
+diff --git a/packages/coding-agent/test/android-helpers.test.ts b/packages/coding-agent/test/android-helpers.test.ts
 new file mode 100644
 index 0000000..c81775e
 --- /dev/null
@@ -1326,7 +1296,7 @@ index 98ca39a..a2dc6d1 100644
 +		error: error instanceof Error ? error.message : String(error),
 +	});
 +}
-diff --git s3/packages/coding-agent/test/generator-android.test.ts s3/packages/coding-agent/test/generator-android.test.ts
+diff --git a/packages/coding-agent/test/generator-android.test.ts b/packages/coding-agent/test/generator-android.test.ts
 new file mode 100644
 index 0000000..b27275e
 --- /dev/null
@@ -1542,7 +1512,7 @@ index 0000000..b27275e
 +	});
 +});
 diff --git a/packages/coding-agent/test/slash-commands/copy.test.ts b/packages/coding-agent/test/slash-commands/copy.test.ts
-index 7717cbd..8bc95a0 100644
+index 7717cbd..d54ba9d 100644
 --- a/packages/coding-agent/test/slash-commands/copy.test.ts
 +++ b/packages/coding-agent/test/slash-commands/copy.test.ts
 @@ -75,6 +75,15 @@ describe("/copy slash command", () => {
@@ -1561,7 +1531,7 @@ index 7717cbd..8bc95a0 100644
  	it("creates and copies the session's local:// directory with /copy local", async () => {
  		using tempDir = TempDir.createSync("@pi-copy-local-");
  		const localRoot = path.join(tempDir.path(), "session", "local");
-diff --git s3/packages/coding-agent/test/termux-notifications.test.ts s3/packages/coding-agent/test/termux-notifications.test.ts
+diff --git a/packages/coding-agent/test/termux-notifications.test.ts b/packages/coding-agent/test/termux-notifications.test.ts
 new file mode 100644
 index 0000000..b56d3da
 --- /dev/null
@@ -2068,7 +2038,7 @@ index 0000000..b56d3da
 +		expect(calls).toEqual([["termux-notification-remove", statusId]]);
 +	});
 +});
-diff --git s3/packages/coding-agent/test/tools/browser-android-chromium.test.ts s3/packages/coding-agent/test/tools/browser-android-chromium.test.ts
+diff --git a/packages/coding-agent/test/tools/browser-android-chromium.test.ts b/packages/coding-agent/test/tools/browser-android-chromium.test.ts
 new file mode 100644
 index 0000000..7720ed1
 --- /dev/null

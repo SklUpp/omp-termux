@@ -1,33 +1,3 @@
-diff --git s3/packages/coding-agent/src/modes/controllers/input-controller.ts.rej s3/packages/coding-agent/src/modes/controllers/input-controller.ts.rej
-deleted file mode 100644
-index 48b7160..0000000
---- a/packages/coding-agent/src/modes/controllers/input-controller.ts.rej
-+++ /dev/null
-@@ -1,24 +0,0 @@
--diff a/packages/coding-agent/src/modes/controllers/input-controller.ts b/packages/coding-agent/src/modes/controllers/input-controller.ts	(rejected hunks)
--@@ -3276,14 +3276,14 @@ export class InputController {
-- 			this.ctx.showStatus("Nothing to copy");
-- 			return;
-- 		}
---		try {
---			copyToClipboard(text);
---			const sanitized = sanitizeText(text);
---			const preview = sanitized.length > 30 ? `${sanitized.slice(0, 30)}...` : sanitized;
---			this.ctx.showStatus(`${label}: ${preview}`);
---		} catch {
---			this.ctx.showWarning("Failed to copy to clipboard");
---		}
--+		const sanitized = sanitizeText(text);
--+		const preview = sanitized.length > 30 ? `${sanitized.slice(0, 30)}...` : sanitized;
--+		// `copyToClipboard` settles asynchronously; report the outcome instead of
--+		// claiming success before the clipboard backend has run.
--+		copyToClipboard(text).then(
--+			() => this.ctx.showStatus(`${label}: ${preview}`),
--+			() => this.ctx.showWarning("Failed to copy to clipboard"),
--+		);
-- 	}
-- 
-- 	cycleThinkingLevel(): void {
 diff --git a/packages/coding-agent/src/task/index.ts b/packages/coding-agent/src/task/index.ts
 index e7c0781..0c03c5f 100644
 --- a/packages/coding-agent/src/task/index.ts
@@ -300,7 +270,7 @@ index ca77a3d..d1aa25d 100644
  	const sourceCommonDir = vcs.requireGit(repoRoot).info().commonDir;
  	const baseDir = taskIsolationBaseDir(repoRoot, id);
  	const mergedDir = path.join(baseDir, TASK_ISOLATION_MOUNT_DIR);
-diff --git s4/packages/coding-agent/test/repo-root-isolation.test.ts s4/packages/coding-agent/test/repo-root-isolation.test.ts
+diff --git a/packages/coding-agent/test/repo-root-isolation.test.ts b/packages/coding-agent/test/repo-root-isolation.test.ts
 new file mode 100644
 index 0000000..c71b3bd
 --- /dev/null
