@@ -432,3 +432,29 @@ jobs:
             android/scripts/verify-browser.sh
             android/scripts/smoke-browser.sh
           fail_on_unmatched_files: true
+
+  # A tag is pushed before this workflow runs, so a failed preflight or build
+  # would otherwise leave an unreleased tag behind (and burn the base-tag name).
+  # Once a release exists the tag is kept even if publishing partially failed.
+  cleanup-failed-tag:
+    name: Remove tag from failed release
+    needs: [tag-check, preflight, native-addon-build, js-bundle-build, release-publish]
+    if: ${{ always() && needs.tag-check.result == 'success' && (failure() || cancelled()) }}
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    steps:
+      - name: Delete unpublished release tag
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag || github.ref_name }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          if gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1; then
+            echo "release $TAG exists; keeping its tag"
+            exit 0
+          fi
+          gh api -X DELETE "repos/$REPO/git/refs/tags/$TAG"
+          echo "deleted unreleased tag $TAG"
