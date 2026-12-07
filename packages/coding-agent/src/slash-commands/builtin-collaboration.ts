@@ -509,6 +509,17 @@ export const BUILTIN_COLLABORATION_SLASH_COMMANDS: ReadonlyArray<SlashCommandSpe
 		handleTui: async (command, runtime) => {
 			const { ctx } = runtime;
 			const arg = command.args.trim().toLowerCase();
+			const copy = async (text: string): Promise<boolean> => {
+				try {
+					await copyToClipboard(text);
+					return true;
+				} catch (error) {
+					// A rejected copy must not escape as an unhandled rejection and leave
+					// the draft in the editor without feedback.
+					runtime.ctx.showWarning(`Copy failed: ${errorMessage(error)}`);
+					return false;
+				}
+			};
 			if (!arg) {
 				clearSubmittedText(runtime);
 				await ctx.showCopySelector();
@@ -518,12 +529,18 @@ export const BUILTIN_COLLABORATION_SLASH_COMMANDS: ReadonlyArray<SlashCommandSpe
 				// Created first, so the copied path is one to cd into or drop files in.
 				const localRoot = ctx.session.localRoot;
 				await fs.mkdir(localRoot, { recursive: true });
-				await copyToClipboard(localRoot);
+				if (!(await copy(localRoot))) {
+					clearSubmittedText(runtime);
+					return;
+				}
 				ctx.showStatus(`Copied ${shortenPath(localRoot)} to clipboard`);
 			} else {
 				const target = copyTarget(arg, ctx);
 				if (typeof target === "object") {
-					await copyToClipboard(target.text);
+					if (!(await copy(target.text))) {
+						clearSubmittedText(runtime);
+						return;
+					}
 					ctx.showStatus(target.status);
 				} else ctx.showStatus(target ?? "Usage: /copy [code|cmd|link|local]");
 			}

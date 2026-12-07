@@ -50,6 +50,7 @@ import type {
 	WriteContext,
 } from "./types";
 import { VaultProtocolHandler } from "./vault-protocol";
+import { WorktreeProtocolHandler } from "./worktree-protocol";
 import { splitInternalUrlSel } from "../tools/details/read";
 
 /** A URL whose scheme lets `edit` update it in place through a local mirror (`spec.write.edits`). */
@@ -115,6 +116,7 @@ export class InternalUrlRouter {
 		this.register(new SessionProtocolHandler());
 		this.register(new LocalProtocolHandler());
 		this.register(new ProcProtocolHandler());
+		this.register(new WorktreeProtocolHandler());
 		this.register(new CfgProtocolHandler());
 		this.register(new SshProtocolHandler());
 		// Reserved OMP-owned security-analysis namespace; vendor adapters normalize into its store.

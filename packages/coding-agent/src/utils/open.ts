@@ -80,6 +80,25 @@ function windowsOpenerCommand(target: string): string[] {
 		Buffer.from(script, "utf16le").toString("base64"),
 	];
 }
+function androidOpenerCommand(target: string): string[] {
+	const isUrl = URL_SCHEME_PATTERN.test(target) && !target.startsWith("file://");
+	if (isUrl) {
+		if ($which("termux-open-url")) return ["termux-open-url", target];
+		if ($which("termux-open")) return ["termux-open", target];
+		return ["xdg-open", target];
+	}
+	let localTarget = target;
+	if (target.startsWith("file://")) {
+		try {
+			localTarget = url.fileURLToPath(target);
+		} catch {
+			localTarget = target;
+		}
+	}
+	if ($which("termux-open")) return ["termux-open", localTarget];
+	return ["xdg-open", target];
+}
+
 /** Open a URL or file path in the default browser/application. Best-effort, never throws. */
 export function openPath(urlOrPath: string): void {
 	let cmd: string[];
@@ -89,6 +108,9 @@ export function openPath(urlOrPath: string): void {
 			break;
 		case "win32":
 			cmd = windowsOpenerCommand(urlOrPath);
+			break;
+		case "android":
+			cmd = androidOpenerCommand(urlOrPath);
 			break;
 		default: {
 			const wslPath = getExistingWslLocalPath(urlOrPath);
