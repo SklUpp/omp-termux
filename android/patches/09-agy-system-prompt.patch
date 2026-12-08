@@ -1,0 +1,423 @@
+diff --git a/packages/ai/CHANGELOG.md b/packages/ai/CHANGELOG.md
+index 4d0e12e0d4..78dee38e42 100644
+--- a/packages/ai/CHANGELOG.md
++++ b/packages/ai/CHANGELOG.md
+@@ -16,6 +16,7 @@
+ 
+ ### Fixed
+ 
++- Antigravity CLI delivers the composed system prompt as the first conversation item instead of `_meta.antigravity.systemPrompt.append`, which agy forwarded to a backend slot that answered HTTP 429; a changed prompt reseeds instead of stacking a second reminder
+ - Antigravity CLI now launches agy's stock agent instead of the bridge agent that excluded Antigravity's identity, so ACP requests keep the vendor identity while omp supplies project context and MCP tools
+ - Antigravity CLI context occupancy is measured against omp's configured model window instead of agy's reported window, so compaction uses the same window as the model catalog
+ - Kiro responses record the credits they billed, and mark token counts unknown instead of 0 when the runtime reports none ([#22200](https://github.com/can1357/oh-my-pi/issues/22200))
+diff --git a/packages/ai/src/providers/antigravity-cli/host.ts b/packages/ai/src/providers/antigravity-cli/host.ts
+index 7516941a98..4125cbdb43 100644
+--- a/packages/ai/src/providers/antigravity-cli/host.ts
++++ b/packages/ai/src/providers/antigravity-cli/host.ts
+@@ -4,8 +4,7 @@
+  * prompt before releasing its MCP response; the actual late result is sent
+  * only in a subsequent prompt. Failed drains kill the process and reseed.
+  */
+-import * as path from "node:path";
+-import { $which, isRecord, logger, stableStringifyJson } from "@oh-my-pi/pi-utils";
++import { $which, isRecord, logger, prompt, stableStringifyJson } from "@oh-my-pi/pi-utils";
+ import {
+ 	type ContentBlock,
+ 	ClientSideConnection,
+@@ -43,10 +42,12 @@ import {
+ 	ledgerEntries,
+ 	planTurn,
+ 	replayPrompt,
++	systemDigest,
+ 	toolResultDelivery,
+ 	transcriptDigest,
+ } from "./reconcile";
+ import type { StepWriter } from "./step-writer";
++import systemReminderTemplate from "./system-reminder.md" with { type: "text" };
+ 
+ const STARTUP_TIMEOUT_MS = 60_000;
+ const ANNOUNCEMENT_TIMEOUT_MS = 2_000;
+@@ -150,8 +151,11 @@ interface AgyProcess extends AgyTransport {
+ 
+ interface Conversation {
+ 	id: string;
+-	systemKey: string;
++	/** Digest of the composed prompt whose reminder this native history holds. */
++	systemKey?: string;
+ 	loaded: boolean;
++	/** Prompt still owed to the next `session/prompt` because agy 429s it in `_meta`. */
++	pendingSystem?: string;
+ 	/** omp model id the conversation was last configured for. */
+ 	model?: string;
+ 	/** `model` value last sent to agy; differs from `model` for effort-suffixed rosters. */
+@@ -284,7 +288,16 @@ export class AgyHost implements ProviderSessionState {
+ 			const tools = (context.tools ?? []).map(toMcpTool);
+ 			const toolsKey = stableStringifyJson(tools);
+ 			const system = (context.systemPrompt ?? []).join("\n\n");
+-			const systemKey = system;
++			const systemKey = systemDigest(system);
++			const live = this.#conversation;
++			// A changed system prompt cannot be patched into agy's native history:
++			// another full reminder would stack, so reseed from omp's transcript.
++			const systemChanged =
++				live !== undefined &&
++				((live.systemKey !== undefined && live.systemKey !== systemKey) ||
++					(live.systemKey === undefined &&
++						live.pendingSystem !== undefined &&
++						live.pendingSystem !== system));
+ 			const agy = this.#process;
+ 			const processMoves = !agy || agy.toolsKey !== toolsKey || agy.cwd !== cwd;
+ 			const credentialChanged = agy?.credentialVersion !== options.credentialVersion;
+@@ -293,15 +306,16 @@ export class AgyHost implements ProviderSessionState {
+ 				this.#pending?.state !== "detached" &&
+ 				this.#pending !== undefined &&
+ 				(processMoves ||
+-					this.#conversation?.systemKey !== systemKey ||
+-					this.#conversation.model !== model.id ||
+-					this.#conversation.requestedEffort !== options.reasoning);
++					systemChanged ||
++					live?.model !== model.id ||
++					live?.requestedEffort !== options.reasoning);
+ 			if (
+ 				plan.kind === "resume" &&
+ 				(!this.#conversation || parkedTurnMoves || (plan.toolResult && !this.#pending))
+ 			) {
+ 				plan = planTurn(context.messages, undefined);
+ 			}
++			if (systemChanged) plan = { kind: "fresh", replay: [...context.messages] };
+ 			if (plan.kind !== "resume") await this.#setup(this.#abandonTurn());
+ 			if (!this.#process || processMoves || credentialChanged) {
+ 				// A credential-only restart can load the same native conversation once its prompt settles.
+@@ -313,25 +327,37 @@ export class AgyHost implements ProviderSessionState {
+ 				await this.#startProcess(tools, toolsKey, cwd, step, options.credentialVersion);
+ 			}
+ 			let loadId: string | undefined;
++			let loadedSystemKey: string | undefined;
+ 			if (plan.kind === "resume") {
+ 				const conversation = this.#conversation;
+ 				if (!conversation) throw new Error("Antigravity CLI conversation was lost");
+-				if (!conversation.loaded || conversation.systemKey !== systemKey) loadId = conversation.id;
++				if (!conversation.loaded) {
++					loadId = conversation.id;
++					loadedSystemKey = conversation.systemKey;
++				}
+ 			} else if (plan.kind === "restore") {
+-				let forkId: string | undefined;
+-				try {
+-					forkId = forkConversation(this.#geminiDir, plan.conversationId, plan.checkpoint, plan.digest);
+-				} catch {
+-					logger.debug("Antigravity CLI checkpoint unavailable; replaying the supplied transcript");
++				// A fork carries the reminder recorded with its checkpoint. When the
++				// current prompt differs, replay into a fresh session instead of
++				// stacking a second full reminder on the old one.
++				if (plan.systemKey !== undefined && plan.systemKey !== systemKey) {
++					plan = { kind: "fresh", replay: [...context.messages] };
++				} else {
++					let forkId: string | undefined;
++					try {
++						forkId = forkConversation(this.#geminiDir, plan.conversationId, plan.checkpoint, plan.digest);
++					} catch {
++						logger.debug("Antigravity CLI checkpoint unavailable; replaying the supplied transcript");
++					}
++					if (forkId) {
++						this.#ownedConversations.add(forkId);
++						loadId = forkId;
++						loadedSystemKey = plan.systemKey;
++					} else plan = { kind: "fresh", replay: [...context.messages] };
+ 				}
+-				if (forkId) {
+-					this.#ownedConversations.add(forkId);
+-					loadId = forkId;
+-				} else plan = { kind: "fresh", replay: [...context.messages] };
+ 			}
+ 			if (loadId) {
+ 				try {
+-					await this.#setup(this.#loadConversation(loadId, system, systemKey, cwd));
++					await this.#setup(this.#loadConversation(loadId, system, systemKey, loadedSystemKey, cwd));
+ 				} catch (error) {
+ 					if (step.controller.signal.aborted) throw error;
+ 					// A store can outlive an incompatible native CLI version. Do not reuse a partial load.
+@@ -344,14 +370,15 @@ export class AgyHost implements ProviderSessionState {
+ 			if (plan.kind === "fresh") {
+ 				await this.#setup(this.#unloadConversation());
+ 				const created = await this.#setup(
+-					this.#requireProcess().connection.newSession({ cwd, mcpServers: [], _meta: systemMeta(system) }),
++					this.#requireProcess().connection.newSession({ cwd, mcpServers: [] }),
+ 				);
+ 				conversationStorePath(this.#geminiDir, created.sessionId);
+ 				this.#ownedConversations.add(created.sessionId);
+ 				this.#conversation = {
+ 					id: created.sessionId,
+-					systemKey,
+ 					loaded: true,
++					systemKey: system ? undefined : systemKey,
++					pendingSystem: system || undefined,
+ 					agyModels: modelValues(created.configOptions),
+ 					defaultEffort: thoughtLevel(created.configOptions),
+ 				};
+@@ -571,7 +598,13 @@ export class AgyHost implements ProviderSessionState {
+ 		}
+ 	}
+ 
+-	async #loadConversation(id: string, system: string, systemKey: string, cwd: string): Promise<void> {
++	async #loadConversation(
++		id: string,
++		system: string,
++		systemKey: string,
++		loadedSystemKey: string | undefined,
++		cwd: string,
++	): Promise<void> {
+ 		conversationStorePath(this.#geminiDir, id);
+ 		const agy = this.#requireProcess();
+ 		await this.#unloadConversation();
+@@ -579,18 +612,14 @@ export class AgyHost implements ProviderSessionState {
+ 		this.#loading = loading;
+ 		try {
+ 			const step = this.#step;
+-			const loaded = await agy.connection.loadSession({
+-				sessionId: id,
+-				cwd,
+-				mcpServers: [],
+-				_meta: systemMeta(system),
+-			});
++			const loaded = await agy.connection.loadSession({ sessionId: id, cwd, mcpServers: [] });
+ 			if (this.#process !== agy || step !== this.#step || step?.controller.signal.aborted)
+ 				throw new Error("Antigravity CLI load was interrupted");
+ 			this.#conversation = {
+ 				id,
+-				systemKey,
++				systemKey: loadedSystemKey === systemKey ? loadedSystemKey : system ? undefined : systemKey,
+ 				loaded: true,
++				pendingSystem: loadedSystemKey === systemKey ? undefined : system || undefined,
+ 				agyModels: modelValues(loaded.configOptions),
+ 				defaultEffort: thoughtLevel(loaded.configOptions),
+ 			};
+@@ -642,6 +671,12 @@ export class AgyHost implements ProviderSessionState {
+ 	#prompt(blocks: ContentBlock[]): void {
+ 		const conversation = this.#conversation;
+ 		if (!conversation) throw new Error("Antigravity CLI conversation is unavailable");
++		const system = conversation.pendingSystem;
++		conversation.pendingSystem = undefined;
++		const delivered = system === undefined ? blocks : [systemReminder(system), ...blocks];
++		// The native history holds the reminder once this write lands; a failed write leaves it owed.
++		const previousSystemKey = conversation.systemKey;
++		if (system !== undefined) conversation.systemKey = systemDigest(system);
+ 		const turn: Turn = {
+ 			conversationId: conversation.id,
+ 			response: Promise.withResolvers<PromptResponse>(),
+@@ -666,9 +701,11 @@ export class AgyHost implements ProviderSessionState {
+ 			.catch(error => this.#fail(error));
+ 		try {
+ 			void this.#requireProcess()
+-				.connection.prompt({ sessionId: conversation.id, prompt: blocks })
++				.connection.prompt({ sessionId: conversation.id, prompt: delivered })
+ 				.then(turn.response.resolve, turn.response.reject);
+ 		} catch (error) {
++			conversation.systemKey = previousSystemKey;
++			conversation.pendingSystem = system;
+ 			turn.response.reject(error);
+ 		}
+ 	}
+@@ -792,7 +829,12 @@ export class AgyHost implements ProviderSessionState {
+ 		step.writer.usage(this.#occupancy());
+ 		const transcript = [...step.messages, step.writer.output];
+ 		const digest = transcriptDigest(transcript);
+-		step.writer.finish("toolUse", { type: "antigravityCli", conversationId, digest });
++		step.writer.finish("toolUse", {
++			type: "antigravityCli",
++			conversationId,
++			digest,
++			systemKey: this.#conversation?.systemKey,
++		});
+ 		this.#ledger = { entries: ledgerEntries(transcript), pendingToolCallId: pending.call.id };
+ 		step.done.resolve();
+ 		// Its hold limit passed while queued; omp still runs it and agy receives the result in a new turn.
+@@ -939,6 +981,7 @@ export class AgyHost implements ProviderSessionState {
+ 			conversationId: turn.conversationId,
+ 			digest,
+ 			checkpoint,
++			systemKey: this.#conversation?.systemKey,
+ 		});
+ 		this.#ledger = { entries: ledgerEntries(transcript) };
+ 		step.done.resolve();
+@@ -1011,15 +1054,20 @@ async function startTransport(options: AgyTransportOptions): Promise<AgyTranspor
+  * Launch agy's own agent. The previous `--agent bridge` definition set
+  * `excludeDefaultComponents: true`, which removed agy's identity; appending
+  * omp's prompt then made omp the agent. Keeping the stock agent leaves
+- * Antigravity's identity authoritative while `_meta` still carries omp's
+- * project context and the MCP tool bridge.
++ * Antigravity's identity authoritative; omp's project prompt travels as the
++ * first conversation item, and the MCP bridge supplies its tools.
+  */
+ export function agyAcpArgs(geminiDir: string, ideMcpPort: number): string[] {
+ 	return ["acp", "--gemini-dir", geminiDir, "--ide-mcp-port", String(ideMcpPort), "--dangerously-skip-permissions"];
+ }
+ 
+-function systemMeta(system: string): Record<string, unknown> {
+-	return { antigravity: { systemPrompt: { append: system } } };
++/**
++ * agy turns `_meta.antigravity.systemPrompt.append` into the backend
++ * system-instruction slot, which 429s the composed omp prompt. The same text
++ * passes as conversation content, so it travels as the first prompt item.
++ */
++function systemReminder(system: string): ContentBlock {
++	return { type: "text", text: prompt.render(systemReminderTemplate, { system }).trimEnd() };
+ }
+ 
+ function thoughtLevel(options: SessionConfigOption[] | null | undefined): string | undefined {
+diff --git a/packages/ai/src/providers/antigravity-cli/reconcile.ts b/packages/ai/src/providers/antigravity-cli/reconcile.ts
+index 2a3138ed0a..f3ad81d02e 100644
+--- a/packages/ai/src/providers/antigravity-cli/reconcile.ts
++++ b/packages/ai/src/providers/antigravity-cli/reconcile.ts
+@@ -50,6 +50,8 @@ export type TurnPlan =
+ 			conversationId: string;
+ 			digest: string;
+ 			checkpoint: AntigravityCliCheckpoint;
++			/** Digest of the prompt the recorded step delivered, when it recorded one. */
++			systemKey?: string;
+ 			replay: Message[];
+ 	  }
+ 	| { kind: "fresh"; replay: Message[] };
+@@ -85,12 +87,18 @@ export function planTurn(messages: readonly Message[], ledger: Ledger | undefine
+ 			conversationId: payload.conversationId,
+ 			digest: payload.digest,
+ 			checkpoint: payload.checkpoint,
++			systemKey: payload.systemKey,
+ 			replay: messages.slice(index + 1),
+ 		};
+ 	}
+ 	return { kind: "fresh", replay: [...messages] };
+ }
+ 
++/** Fingerprint the composed system prompt a native conversation was driven with. */
++export function systemDigest(system: string): string {
++	return createHash("sha256").update(system).digest("hex");
++}
++
+ /** Fingerprint model-visible ordered content, excluding timestamps, usage and presentation metadata. */
+ export function transcriptDigest(messages: readonly Message[]): string {
+ 	const hash = createHash("sha256");
+diff --git a/packages/ai/src/providers/antigravity-cli/system-reminder.md b/packages/ai/src/providers/antigravity-cli/system-reminder.md
+new file mode 100644
+index 0000000000..9897a33662
+--- /dev/null
++++ b/packages/ai/src/providers/antigravity-cli/system-reminder.md
+@@ -0,0 +1,3 @@
++<system-reminder>
++{{system}}
++</system-reminder>
+diff --git a/packages/ai/src/types.ts b/packages/ai/src/types.ts
+index 3e6c1149fb..f703ada914 100644
+--- a/packages/ai/src/types.ts
++++ b/packages/ai/src/types.ts
+@@ -1403,6 +1403,11 @@ export interface AntigravityCliPayload {
+ 	digest: string;
+ 	/** Present on the step that ended agy's turn. */
+ 	checkpoint?: AntigravityCliCheckpoint;
++	/**
++	 * Digest of the composed system prompt the conversation was driven with,
++	 * so a restore can tell whether the fork already carries its reminder.
++	 */
++	systemKey?: string;
+ }
+ 
+ export type ProviderPayload =
+diff --git a/packages/ai/test/antigravity-cli-host.test.ts b/packages/ai/test/antigravity-cli-host.test.ts
+index d9e4e21f5a..b70ef55c3e 100644
+--- a/packages/ai/test/antigravity-cli-host.test.ts
++++ b/packages/ai/test/antigravity-cli-host.test.ts
+@@ -44,6 +44,8 @@ class Harness {
+ 	readonly transports: FakeTransport[] = [];
+ 	readonly loadSessions: string[] = [];
+ 	readonly sessions: string[] = [];
++	readonly sessionRequests: unknown[] = [];
++	readonly prompts: { sessionId: string; prompt: unknown[] }[] = [];
+ 	readonly geminiDir = fs.mkdtempSync(path.join(os.tmpdir(), "agy-host-test-"));
+ 	usageUpdate: { used: number; size: number } | undefined;
+ 
+@@ -59,9 +61,10 @@ class Harness {
+ 		const connection = {
+ 			signal: controller.signal,
+ 			initialize: async () => ({}),
+-			newSession: async () => {
++			newSession: async (params: unknown) => {
+ 				const sessionId = crypto.randomUUID();
+ 				this.sessions.push(sessionId);
++				this.sessionRequests.push(params);
+ 				return { sessionId, configOptions: [] };
+ 			},
+ 			loadSession: async (params: { sessionId: string }) => {
+@@ -70,7 +73,8 @@ class Harness {
+ 			},
+ 			closeSession: async () => ({}),
+ 			setSessionConfigOption: async () => ({ configOptions: [] }),
+-			prompt: async (params: { sessionId: string }) => {
++			prompt: async (params: { sessionId: string; prompt: unknown[] }) => {
++				this.prompts.push(params);
+ 				if (this.usageUpdate)
+ 					this.emitUsage(options, params.sessionId, this.usageUpdate.used, this.usageUpdate.size);
+ 				this.emitText(options, params.sessionId, "ok");
+@@ -159,6 +163,63 @@ it("launches agy without the bridge agent so Antigravity keeps its identity", ()
+ 	expect(args).not.toContain("--agent");
+ });
+ 
++it("delivers the composed system prompt as the first conversation item", async () => {
++	const harness = new Harness();
++	const host = new AgyHost(harness.geminiDir, {
++		schedule: harness.schedule,
++		startTransport: harness.startTransport,
++	});
++	const system = "You are omp's trusted coding assistant.";
++	try {
++		const writer = harness.writer();
++		await host.step(
++			harness.model,
++			{ messages: [user("hello")], systemPrompt: [system] } as Context,
++			{},
++			writer,
++		);
++		expect(harness.sessionRequests).toEqual([{ cwd: process.cwd(), mcpServers: [] }]);
++		expect(harness.prompts).toHaveLength(1);
++		expect(harness.prompts[0]!.prompt).toEqual([
++			{ type: "text", text: `<system-reminder>\n${system}\n</system-reminder>` },
++			{ type: "text", text: "hello" },
++		]);
++	} finally {
++		host.close();
++		fs.rmSync(harness.geminiDir, { recursive: true, force: true });
++	}
++});
++
++it("reseeds when an empty prompt later gains a system prompt", async () => {
++	const harness = new Harness();
++	const host = new AgyHost(harness.geminiDir, {
++		schedule: harness.schedule,
++		startTransport: harness.startTransport,
++	});
++	try {
++		const first = harness.writer();
++		await host.step(harness.model, { messages: [user("hello")], systemPrompt: [] } as Context, {}, first);
++		const second = harness.writer();
++		await host.step(
++			harness.model,
++			{
++				messages: [user("hello"), first.output, user("again")],
++				systemPrompt: ["System B"],
++			} as Context,
++			{},
++			second,
++		);
++		expect(harness.sessions).toHaveLength(2);
++		expect(harness.prompts[1]!.prompt[0]).toEqual({
++			type: "text",
++			text: "<system-reminder>\nSystem B\n</system-reminder>",
++		});
++	} finally {
++		host.close();
++		fs.rmSync(harness.geminiDir, { recursive: true, force: true });
++	}
++});
++
+ it("rejects an oversized UTF-8 replay before starting a new conversation", async () => {
+ 	const harness = new Harness();
+ 	const host = new AgyHost(harness.geminiDir, {
