@@ -1,4 +1,4 @@
-# Active patch order: clean upstream -> 01..07 port slices -> 9x fork features
+# Active patch order: clean upstream -> 01..08 port slices -> 9x fork features
 # Entries whose base name starts with 9 are fork features and are excluded
 # from MANIFEST.standard.
 # This manifest is validated by android/scripts/apply-patches.sh
@@ -9,4 +9,5 @@
 05-android-motion.patch
 06-google-ai-ultra.patch
 07-agy-official-agent.patch
+08-agy-context-window.patch
 90-isolation-retained.patch
