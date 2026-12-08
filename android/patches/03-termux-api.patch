@@ -297,7 +297,7 @@ index 574c856..9a78aa9 100644
  				} else ctx.showStatus(target ?? "Usage: /copy [code|cmd|link|local]");
  			}
 diff --git a/packages/coding-agent/src/tools/ask.ts b/packages/coding-agent/src/tools/ask.ts
-index 299fd38..dce887b 100644
+index 299fd38..dbdb18c 100644
 --- a/packages/coding-agent/src/tools/ask.ts
 +++ b/packages/coding-agent/src/tools/ask.ts
 @@ -59,6 +59,12 @@ import askBooldeckInvalidTemplate from "../prompts/tools/ask-booldeck-invalid.md
@@ -339,7 +339,7 @@ index 299fd38..dce887b 100644
  	}
  
  	async #answerImageBlocks(
-@@ -656,81 +670,97 @@ export class AskTool implements AgentTool<typeof askSchema, AskToolDetails>, Fil
+@@ -656,81 +670,99 @@ export class AskTool implements AgentTool<typeof askSchema, AskToolDetails>, Fil
  			throw new ToolAbortError("Ask tool was cancelled by the user");
  		};
  
@@ -472,7 +472,9 @@ index 299fd38..dce887b 100644
 +				if (value === undefined) continue;
 +				// A checkbox group's Other answer is one entry of the array; shift every string the markers could sit in.
 +				data[name] = Array.isArray(value)
-+					? value.map(entry => (typeof entry === "string" ? shiftImageMarkers(entry, offset, images.length) : entry))
++					? value.map(entry =>
++							typeof entry === "string" ? shiftImageMarkers(entry, offset, images.length) : entry,
++						)
 +					: typeof value === "string"
 +						? shiftImageMarkers(value, offset, images.length)
 +						: value;
