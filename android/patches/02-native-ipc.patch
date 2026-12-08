@@ -613,9 +613,12 @@ index 5e59303..6e9351a 100644
  export const MacAppearanceObserver = nativeBindings.MacAppearanceObserver ?? missingNativeClass("MacAppearanceObserver");
  export const MacOSFrontApp = nativeBindings.MacOSFrontApp ?? missingNativeClass("MacOSFrontApp");
  export const MessageCounter = nativeBindings.MessageCounter ?? missingNativeClass("MessageCounter");
-@@ -73,7 +79,9 @@ export const astGrep = nativeBindings.astGrep ?? missingNativeExport("astGrep");
+@@ -73,10 +79,12 @@ export const astGrep = nativeBindings.astGrep ?? missingNativeExport("astGrep");
  export const astMatch = nativeBindings.astMatch ?? missingNativeExport("astMatch");
  export const blockRangeAt = nativeBindings.blockRangeAt ?? missingNativeExport("blockRangeAt");
+ export const chromiumDeviceId = nativeBindings.chromiumDeviceId ?? missingNativeExport("chromiumDeviceId");
+ export const chromiumExit = nativeBindings.chromiumExit ?? missingNativeExport("chromiumExit");
+ export const chromiumProcesses = nativeBindings.chromiumProcesses ?? missingNativeExport("chromiumProcesses");
  export const closeDesktopEventTaps = nativeBindings.closeDesktopEventTaps ?? missingNativeExport("closeDesktopEventTaps");
 -export const copyToClipboard = nativeBindings.copyToClipboard ?? missingNativeExport("copyToClipboard");
 +export const copyToClipboard = process.platform === "android"

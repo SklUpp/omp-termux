@@ -290,7 +290,7 @@ index 00ba3e4..3a23ca6 100644
  	contextFilesExtraNotProject: whenSettings(s => cfgContextFilesExtra.provenance(s) !== "project"),
  	restrictedFoldersNotProject: whenSettings(s => cfgToolsRestrictedFolders.provenance(s) !== "project"),
 diff --git a/packages/coding-agent/src/internal-urls/agent-protocol.ts b/packages/coding-agent/src/internal-urls/agent-protocol.ts
-index 1fb27b4..d587b0b 100644
+index 5498004..1950248 100644
 --- a/packages/coding-agent/src/internal-urls/agent-protocol.ts
 +++ b/packages/coding-agent/src/internal-urls/agent-protocol.ts
 @@ -32,6 +32,7 @@ import { executeSend, isSessionIrcEnabled, isSubagentToolSession } from "../irc/
@@ -313,10 +313,10 @@ index 1fb27b4..d587b0b 100644
 +			);
 +		}
  		// A spawn waiting for a slot (or still opening its session) has a job but
- 		// no live session yet: hold the message for its run to take on start.
- 		const recipient = registry.get(to);
+ 		// no live session yet: hold the message for its run to take on start. An
+ 		// agent run elsewhere never gets one; its bus receiver takes the message.
 diff --git a/packages/coding-agent/src/internal-urls/router.ts b/packages/coding-agent/src/internal-urls/router.ts
-index dd4283f..27063db 100644
+index 1990d88..64070c5 100644
 --- a/packages/coding-agent/src/internal-urls/router.ts
 +++ b/packages/coding-agent/src/internal-urls/router.ts
 @@ -50,6 +50,7 @@ import type {
@@ -335,7 +335,7 @@ index dd4283f..27063db 100644
  		this.register(new CfgProtocolHandler());
  		this.register(new SshProtocolHandler());
  		// Reserved OMP-owned security-analysis namespace; vendor adapters normalize into its store.
-diff --git s6b/packages/coding-agent/src/internal-urls/worktree-protocol.ts s6b/packages/coding-agent/src/internal-urls/worktree-protocol.ts
+diff --git b/packages/coding-agent/src/internal-urls/worktree-protocol.ts b/packages/coding-agent/src/internal-urls/worktree-protocol.ts
 new file mode 100644
 index 0000000..429b37c
 --- /dev/null
@@ -442,7 +442,7 @@ index 0000000..429b37c
 +	}
 +	return id;
 +}
-diff --git s6b/packages/coding-agent/src/prompts/internal-urls/worktree.md s6b/packages/coding-agent/src/prompts/internal-urls/worktree.md
+diff --git b/packages/coding-agent/src/prompts/internal-urls/worktree.md b/packages/coding-agent/src/prompts/internal-urls/worktree.md
 new file mode 100644
 index 0000000..c41f9b6
 --- /dev/null
@@ -808,7 +808,7 @@ index a0a3e49..968e0da 100644
  					await untilAborted(AbortSignal.timeout(Math.max(0, deadlineAt - Date.now())), () => release);
  				} catch (error) {
 diff --git a/packages/coding-agent/src/registry/agent-registry.ts b/packages/coding-agent/src/registry/agent-registry.ts
-index 4e4a4d2..5a43ceb 100644
+index 3854717..2849ad5 100644
 --- a/packages/coding-agent/src/registry/agent-registry.ts
 +++ b/packages/coding-agent/src/registry/agent-registry.ts
 @@ -63,6 +63,12 @@ export interface AgentHistorySummary {
@@ -838,10 +838,10 @@ index 4e4a4d2..5a43ceb 100644
  
  /** The grants of every record whose MCP view had none: one frozen array, not one per record. */
 diff --git a/packages/coding-agent/src/session/session-entries.ts b/packages/coding-agent/src/session/session-entries.ts
-index 903a821..e450f86 100644
+index b6a3f49..07f451f 100644
 --- a/packages/coding-agent/src/session/session-entries.ts
 +++ b/packages/coding-agent/src/session/session-entries.ts
-@@ -488,7 +488,11 @@ export interface PersistedSessionInit {
+@@ -495,7 +495,11 @@ export interface PersistedSessionInit {
  	advisor?: string;
  	/** Effective thresholds for a child with an explicit compaction override. */
  	compactionThreshold?: { thresholdPercent: number; thresholdTokens: number };
@@ -854,7 +854,7 @@ index 903a821..e450f86 100644
  	isolated?: boolean;
  	/** Work-pool yield items of the last model call; revival restores them so the yield tool matches. Absent when none. */
  	workPoolYieldItems?: WorkPoolYieldItem[];
-diff --git s6b/packages/coding-agent/src/task/deferred-integration.ts s6b/packages/coding-agent/src/task/deferred-integration.ts
+diff --git b/packages/coding-agent/src/task/deferred-integration.ts b/packages/coding-agent/src/task/deferred-integration.ts
 new file mode 100644
 index 0000000..57c6987
 --- /dev/null
@@ -1567,19 +1567,19 @@ index 0000000..57c6987
 +		.trim();
 +}
 diff --git a/packages/coding-agent/src/task/executor.ts b/packages/coding-agent/src/task/executor.ts
-index 1890dab..752e0d2 100644
+index a733ea7..6366fbe 100644
 --- a/packages/coding-agent/src/task/executor.ts
 +++ b/packages/coding-agent/src/task/executor.ts
-@@ -38,6 +38,8 @@ import { formatModelSelectorValue } from "../config/model-selector";
- import { previewLine, shortenToolArgumentPaths, TRUNCATE_LENGTHS } from "../utils/render-utils";
+@@ -40,6 +40,8 @@ import { previewLine, shortenToolArgumentPaths, TRUNCATE_LENGTHS } from "../util
  import { replaceTabs, truncateToWidth } from "../utils/text-width";
  import { diffStats, type EditMode, getEditInputPaths } from "../tools/details/edit";
+ import { sameCommands, traceCommands } from "../tools/shell-commands";
 +import { claimIsolationOwner } from "./isolation-ownership";
 +import { resolveIsolationWorkspace } from "./worktree";
  import {
  	formatModelStringWithRouting,
  	resolveAgentAdvisorRolePattern,
-@@ -721,8 +723,14 @@ export interface ExecutorOptions {
+@@ -731,8 +733,14 @@ export interface ExecutorOptions {
  	keepAlive?: boolean;
  	/** Internal ownership handoff for cleanup that outlives the visible Task result. */
  	onCleanupDeferred?: (completion: Promise<void>) => void;
@@ -1596,7 +1596,7 @@ index 1890dab..752e0d2 100644
  	/**
  	 * Takes over releasing the run's IRC wake hold (see `AgentSession.holdIrcWakes`),
  	 * for a caller that must finish with the agent's workspace before a held
-@@ -4397,7 +4405,8 @@ export async function finalizeSubagentLifecycle(args: {
+@@ -4507,7 +4515,8 @@ export async function finalizeSubagentLifecycle(args: {
  	reviveSession: AgentReviver | null;
  	cleanupDeadlineAt?: number;
  	onCleanupDeferred?: (completion: Promise<void>) => void;
@@ -1606,7 +1606,7 @@ index 1890dab..752e0d2 100644
  }): Promise<void> {
  	const registry = AgentRegistry.global();
  	const ref = registry.get(args.id);
-@@ -4430,7 +4439,10 @@ export async function finalizeSubagentLifecycle(args: {
+@@ -4540,7 +4549,10 @@ export async function finalizeSubagentLifecycle(args: {
  	};
  	const releaseOwnedResources = async (): Promise<void> => {
  		try {
@@ -1618,7 +1618,7 @@ index 1890dab..752e0d2 100644
  		} catch (error) {
  			logger.warn("Subagent lifecycle resource cleanup failed", { id: args.id, error: String(error) });
  		}
-@@ -4450,7 +4462,10 @@ export async function finalizeSubagentLifecycle(args: {
+@@ -4560,7 +4572,10 @@ export async function finalizeSubagentLifecycle(args: {
  		if (ref && ownsRef) {
  			if (shutdownDispose) {
  				try {
@@ -1630,7 +1630,7 @@ index 1890dab..752e0d2 100644
  				} catch (error) {
  					logger.warn("runSubagent: failed to release session during manager shutdown", {
  						id: args.id,
-@@ -5080,6 +5095,28 @@ function createDispatchModelGuard(inputs: DispatchModelGuardInputs): (model: Mod
+@@ -5195,6 +5210,28 @@ function createDispatchModelGuard(inputs: DispatchModelGuardInputs): (model: Mod
  function createWarmSubagentReviver(capture: WarmReviveCapture): AgentReviver {
  	return async expectedAgentRef => {
  		const { id } = capture.spec.prompt;
@@ -1659,7 +1659,7 @@ index 1890dab..752e0d2 100644
  		const reopened = await SessionManager.open(capture.sessionFile, undefined, undefined, {
  			suppressBreadcrumb: true,
  			throwIfMissing: true,
-@@ -5134,6 +5171,9 @@ function createWarmSubagentReviver(capture: WarmReviveCapture): AgentReviver {
+@@ -5249,6 +5286,9 @@ function createWarmSubagentReviver(capture: WarmReviveCapture): AgentReviver {
  					expectedAgentRef,
  					mcpFollower,
  				);
@@ -1669,7 +1669,7 @@ index 1890dab..752e0d2 100644
  				({ session: revived } = await createAgentSession({
  					...options,
  					...(sessionLocalModel
-@@ -5913,6 +5953,7 @@ async function runSubprocessOnThisThread(options: ExecutorOptions): Promise<Sing
+@@ -6053,6 +6093,7 @@ async function runSubprocessOnThisThread(options: ExecutorOptions): Promise<Sing
  			}
  			sessionOpenedAt = performance.now();
  			await refreshSubagentIrcRoot(sessionSpec.prompt, sessionManager, sessionFile);
@@ -1677,10 +1677,10 @@ index 1890dab..752e0d2 100644
  
  			const hasExistingModelRole = sessionManager.getLastModelChangeRole() !== undefined;
  			// Subscribe before the builder mints proxies so a manager change during
-@@ -6101,9 +6142,8 @@ async function runSubprocessOnThisThread(options: ExecutorOptions): Promise<Sing
- 				outputSchema,
+@@ -6244,9 +6285,8 @@ async function runSubprocessOnThisThread(options: ExecutorOptions): Promise<Sing
  				outputSchemaMode: options.outputSchemaMode,
  				restrictToolNames: restrictToolNames || undefined,
+ 				mcpServers: mcpServers && [...mcpServers],
 -				// Isolated runs are never revivable (worktree merged + cleaned):
 -				// stamp the contract so cold revival leaves them transcript-only
 -				// even when the workspace was retained for recovery.
@@ -2496,7 +2496,7 @@ index ef62266..4532c72 100644
  		}
  		return { summary, changesApplied, hadAnyChanges, mergedBranchForNestedPatches: false };
 diff --git a/packages/coding-agent/src/task/persisted-revive.ts b/packages/coding-agent/src/task/persisted-revive.ts
-index 40bb9ea..d7e2c2b 100644
+index c962717..7e864e7 100644
 --- a/packages/coding-agent/src/task/persisted-revive.ts
 +++ b/packages/coding-agent/src/task/persisted-revive.ts
 @@ -1,6 +1,6 @@
@@ -2507,7 +2507,7 @@ index 40bb9ea..d7e2c2b 100644
  import { MAIN_AGENT_RULE_NAME, SUB_AGENT_RULE_NAME } from "../capability/rule";
  import type { EffectiveExtensionRoots } from "../capability/types";
  import { validateAgentAccountPools } from "../config/account-pools";
-@@ -21,7 +21,7 @@ import type { AsyncJobManagerApi } from "../async";
+@@ -22,7 +22,7 @@ import type { AsyncJobManagerApi } from "../async";
  import type { PreparedExtension } from "../extensibility/extensions/types";
  import { cfgDisabledExtensions, cfgSkills } from "../extensibility/settings";
  import { loadSkills, type Skill } from "../extensibility/skills";
@@ -2516,7 +2516,7 @@ index 40bb9ea..d7e2c2b 100644
  import { type AgentRef, AgentRegistry, MAIN_AGENT_ID } from "../registry/agent-registry";
  import { createAgentSession } from "../sdk";
  import type { AgentSession } from "../session/agent-session";
-@@ -60,6 +60,9 @@ import {
+@@ -61,6 +61,9 @@ import {
  } from "./model-approval";
  import { cfgTaskAgentAccountPools, taskEffortCeiling } from "./settings";
  import type { AgentDefinition } from "./types";
@@ -2526,7 +2526,7 @@ index 40bb9ea..d7e2c2b 100644
  
  /**
   * Ambient context the reviver needs at revive time. The top-level session is
-@@ -123,6 +126,12 @@ export interface PersistedReviveSpec {
+@@ -124,6 +127,12 @@ export interface PersistedReviveSpec {
  	readonly enableLsp: boolean;
  	readonly eventBus: EventBus | undefined;
  	readonly subagentEventBus: EventBus | undefined;
@@ -2539,7 +2539,7 @@ index 40bb9ea..d7e2c2b 100644
  }
  
  /**
-@@ -157,6 +166,17 @@ export function persistedAgentDefinition(displayName: string, init: PersistedSes
+@@ -158,6 +167,17 @@ export function persistedAgentDefinition(displayName: string, init: PersistedSes
  	};
  }
  
@@ -2557,7 +2557,7 @@ index 40bb9ea..d7e2c2b 100644
  /**
   * Build the factory the {@link AgentLifecycleManager} uses to cold-revive a
   * `parked` subagent ref restored from disk (Agent Hub scan, collab mirror, or a
-@@ -185,17 +205,30 @@ export function createPersistedSubagentReviverFactory(
+@@ -186,17 +206,30 @@ export function createPersistedSubagentReviverFactory(
  		// is gone (isolated/merged worktree, moved dir): leave it transcript-only
  		// (history://) rather than resurrect a wrong or broken session.
  		if (!peek?.init) return undefined;
@@ -2599,7 +2599,7 @@ index 40bb9ea..d7e2c2b 100644
  		}
  		// taskDepth drives real capability gating (task-spawn allowance, memory
  		// startup, …); derive it from the persisted parent chain rather than
-@@ -208,7 +241,12 @@ export function createPersistedSubagentReviverFactory(
+@@ -209,7 +242,12 @@ export function createPersistedSubagentReviverFactory(
  			taskDepth++;
  			parentId = registry.get(parentId)?.parentId;
  		}
@@ -2613,7 +2613,7 @@ index 40bb9ea..d7e2c2b 100644
  			// Live root state is read per revive, so a later `/new` or cwd move is followed.
  			const root = ctx.session;
  			const spec: PersistedReviveSpec = {
-@@ -232,6 +270,13 @@ export function createPersistedSubagentReviverFactory(
+@@ -233,6 +271,13 @@ export function createPersistedSubagentReviverFactory(
  				enableLsp: ctx.enableLsp,
  				eventBus: ctx.eventBus,
  				subagentEventBus: ctx.subagentEventBus,
@@ -2627,7 +2627,7 @@ index 40bb9ea..d7e2c2b 100644
  			};
  			// Worker mode: a revival is placed like a fresh spawn (main thread or a worker).
  			const pool = subagentWorkerPool(ctx.settings);
-@@ -239,6 +284,20 @@ export function createPersistedSubagentReviverFactory(
+@@ -240,6 +285,20 @@ export function createPersistedSubagentReviverFactory(
  				? revivePersistedPlaced(pool, spec, expectedRef, revivePersistedSubagent)
  				: revivePersistedSubagent(spec, expectedRef);
  		};
@@ -2648,7 +2648,7 @@ index 40bb9ea..d7e2c2b 100644
  	};
  }
  
-@@ -453,7 +512,7 @@ export async function revivePersistedSubagent(spec: PersistedReviveSpec, expecte
+@@ -456,7 +515,7 @@ export async function revivePersistedSubagent(spec: PersistedReviveSpec, expecte
  
  	let session: AgentSession;
  	try {
@@ -2657,7 +2657,7 @@ index 40bb9ea..d7e2c2b 100644
  		// A list its spawn narrowed comes back as that fixed list; without one, the session rediscovers every skill.
  		const skills =
  			init.skills &&
-@@ -510,7 +569,7 @@ export async function revivePersistedSubagent(spec: PersistedReviveSpec, expecte
+@@ -516,7 +575,7 @@ export async function revivePersistedSubagent(spec: PersistedReviveSpec, expecte
  			restrictToolNames: restrictToolNames || undefined,
  			allowRestrictedExtensionTools: spec.allowRestrictedExtensionTools,
  			requireYieldTool: usesYield(init.outputSchema),
@@ -2666,7 +2666,7 @@ index 40bb9ea..d7e2c2b 100644
  			skills,
  			// Inherit current owner policy, never extension authority from a transcript.
  			extensionRoots: spec.extensionRoots,
-@@ -583,7 +642,10 @@ export async function revivePersistedSubagent(spec: PersistedReviveSpec, expecte
+@@ -602,7 +661,10 @@ export async function revivePersistedSubagent(spec: PersistedReviveSpec, expecte
  	registry.syncSessionStatus(ref.id, session);
  	attachIrcWakeTurnMonitor(session, {
  		id: ref.id,
@@ -2679,7 +2679,7 @@ index 40bb9ea..d7e2c2b 100644
  		...softRequestBudgetFor(persistedAgentName(ref.displayName, init), spec.settings),
  		eventBus: spec.eventBus,
 diff --git a/packages/coding-agent/src/task/result-summary.ts b/packages/coding-agent/src/task/result-summary.ts
-index 3a7ced8..bf05434 100644
+index 0314c30..25f8127 100644
 --- a/packages/coding-agent/src/task/result-summary.ts
 +++ b/packages/coding-agent/src/task/result-summary.ts
 @@ -68,9 +68,10 @@ export function formatTaskResultSummary(
@@ -2697,7 +2697,7 @@ index 3a7ced8..bf05434 100644
  		prompt.render(taskSummaryTemplate, {
  			agentName: result.agent,
 diff --git a/packages/coding-agent/src/task/settings.ts b/packages/coding-agent/src/task/settings.ts
-index 2399e0d..8bbcec6 100644
+index 4a554b3..54946ec 100644
 --- a/packages/coding-agent/src/task/settings.ts
 +++ b/packages/coding-agent/src/task/settings.ts
 @@ -172,6 +172,21 @@ export const cfgTaskIsolationApply = register({
@@ -2723,7 +2723,7 @@ index 2399e0d..8bbcec6 100644
  	id: "ovnfs.path",
  	type: "string",
 diff --git a/packages/coding-agent/src/task/structured-subagent.ts b/packages/coding-agent/src/task/structured-subagent.ts
-index 57cc1cc..6d57a5f 100644
+index 3019d37..44fea18 100644
 --- a/packages/coding-agent/src/task/structured-subagent.ts
 +++ b/packages/coding-agent/src/task/structured-subagent.ts
 @@ -86,6 +86,8 @@ import {
@@ -2797,7 +2797,7 @@ index 57cc1cc..6d57a5f 100644
  		enableIrc:
  			!planMode &&
  			(request.enableIrc ?? (request.session.enableIrc !== false && isSessionIrcEnabled(request.session))),
-@@ -950,6 +978,23 @@ function describeCapturedChanges(result: SingleResult): string {
+@@ -951,6 +979,23 @@ function describeCapturedChanges(result: SingleResult): string {
  	});
  }
  
@@ -2821,7 +2821,7 @@ index 57cc1cc..6d57a5f 100644
  function attachStructuredOutputMetadata(result: SingleResult, schema: StructuredSubagentSchemaResolution): void {
  	if (schema.source === "none") {
  		delete result.structuredOutput;
-@@ -1065,6 +1110,9 @@ export async function runStructuredSubagent(request: StructuredSubagentRequest):
+@@ -1066,6 +1111,9 @@ export async function runStructuredSubagent(request: StructuredSubagentRequest):
  					openWorkspace: openIsolatedWorkspace(request.session),
  					agentId: id,
  					mergeMode: policy.mergeMode,
@@ -2831,7 +2831,7 @@ index 57cc1cc..6d57a5f 100644
  					artifactsDir: lease.artifactsDir,
  					description: trimToUndefined(request.identity?.label),
  					buildCommitMessage: makeIsolationCommitMessage(request.session),
-@@ -1087,6 +1135,7 @@ export async function runStructuredSubagent(request: StructuredSubagentRequest):
+@@ -1088,6 +1136,7 @@ export async function runStructuredSubagent(request: StructuredSubagentRequest):
  			policy.isIsolated &&
  			isolationContext &&
  			policy.applyChanges &&
@@ -2839,7 +2839,7 @@ index 57cc1cc..6d57a5f 100644
  			result.exitCode === 0 &&
  			!result.error &&
  			!result.aborted
-@@ -1126,6 +1175,16 @@ export async function runStructuredSubagent(request: StructuredSubagentRequest):
+@@ -1127,6 +1176,16 @@ export async function runStructuredSubagent(request: StructuredSubagentRequest):
  			});
  		} else if (policy.isIsolated && isolationContext && !policy.applyChanges) {
  			mergeSummary = describeCapturedChanges(result);
@@ -2856,7 +2856,7 @@ index 57cc1cc..6d57a5f 100644
  		}
  
  		completedSuccessfully = result.exitCode === 0 && !result.error && !result.aborted;
-@@ -1152,7 +1211,8 @@ export async function runStructuredSubagent(request: StructuredSubagentRequest):
+@@ -1153,7 +1212,8 @@ export async function runStructuredSubagent(request: StructuredSubagentRequest):
  			request.detached === true ||
  			retainSalvagedArtifact ||
  			(request.retainArtifacts && (completedSuccessfully || hasValidStructuredOutput)) ||
@@ -3717,7 +3717,7 @@ index d1aa25d..455328b 100644
  // Branch-mode isolation
  // ═══════════════════════════════════════════════════════════════════════════
 diff --git a/packages/coding-agent/src/thread/services/agents-remote.ts b/packages/coding-agent/src/thread/services/agents-remote.ts
-index b8ce2ac..c2f59eb 100644
+index 3b5d356..25e4a13 100644
 --- a/packages/coding-agent/src/thread/services/agents-remote.ts
 +++ b/packages/coding-agent/src/thread/services/agents-remote.ts
 @@ -12,7 +12,7 @@
@@ -3868,7 +3868,7 @@ index 1c659cc..fc529b5 100644
  	};
  }
  
-diff --git s6b/packages/coding-agent/test/cli/worktree-release-isolation.test.ts s6b/packages/coding-agent/test/cli/worktree-release-isolation.test.ts
+diff --git b/packages/coding-agent/test/cli/worktree-release-isolation.test.ts b/packages/coding-agent/test/cli/worktree-release-isolation.test.ts
 new file mode 100644
 index 0000000..466b7a2
 --- /dev/null
@@ -4222,7 +4222,7 @@ index 0000000..466b7a2
 +		expect(result.stderr.toString()).toContain("Cannot release");
 +	});
 +});
-diff --git s6b/packages/coding-agent/test/fixtures/isolation-lease-child.ts s6b/packages/coding-agent/test/fixtures/isolation-lease-child.ts
+diff --git b/packages/coding-agent/test/fixtures/isolation-lease-child.ts b/packages/coding-agent/test/fixtures/isolation-lease-child.ts
 new file mode 100644
 index 0000000..2da7523
 --- /dev/null
@@ -4261,7 +4261,7 @@ index 0000000..2da7523
 +} else {
 +	throw new Error(`Unknown mode ${mode}`);
 +}
-diff --git s6b/packages/coding-agent/test/task/deferred-integration.test.ts s6b/packages/coding-agent/test/task/deferred-integration.test.ts
+diff --git b/packages/coding-agent/test/task/deferred-integration.test.ts b/packages/coding-agent/test/task/deferred-integration.test.ts
 new file mode 100644
 index 0000000..beb559c
 --- /dev/null
@@ -4925,7 +4925,7 @@ index ccbd3be..f4c8479 100644
  		openWorkspace: nativeWorkspace(undefined),
  		agentId: id,
  		mergeMode: "branch",
-diff --git s6b/packages/coding-agent/test/task/isolation-retained.test.ts s6b/packages/coding-agent/test/task/isolation-retained.test.ts
+diff --git b/packages/coding-agent/test/task/isolation-retained.test.ts b/packages/coding-agent/test/task/isolation-retained.test.ts
 new file mode 100644
 index 0000000..f919153
 --- /dev/null
@@ -5992,7 +5992,7 @@ index 0000000..f919153
 +	});
 +});
 diff --git a/packages/coding-agent/test/task/persisted-revive.test.ts b/packages/coding-agent/test/task/persisted-revive.test.ts
-index 07f0e9f..5737a14 100644
+index 47807d2..9a11a0a 100644
 --- a/packages/coding-agent/test/task/persisted-revive.test.ts
 +++ b/packages/coding-agent/test/task/persisted-revive.test.ts
 @@ -19,6 +19,7 @@ import type { PreparedExtension } from "@oh-my-pi/pi-coding-agent/extensibility/
@@ -6036,8 +6036,8 @@ index 07f0e9f..5737a14 100644
  		task: "persisted task",
  		tools: ["read", "yield"],
  		resolvedModel: init.modelRole ? "anthropic/claude-sonnet-4-5" : undefined,
-@@ -532,12 +542,76 @@ describe("persisted subagent revival", () => {
- 		expect([created.options?.restrictToolNames, created.options?.customTools]).toEqual([undefined, undefined]);
+@@ -552,12 +562,76 @@ describe("persisted subagent revival", () => {
+ 		expect([none.options?.mcpManager, none.options?.mcpTools]).toEqual([undefined, undefined]);
  	});
  
 -	it("leaves isolated sessions transcript-only even when the workspace still exists", async () => {
@@ -6118,7 +6118,7 @@ index 07f0e9f..5737a14 100644
  	});
  
  	// The ref's display name is a generated label; `agents: [x]` rule scoping keys on the persisted
-@@ -1637,3 +1711,217 @@ describe("fail-closed revival", () => {
+@@ -1657,3 +1731,217 @@ describe("fail-closed revival", () => {
  		expect(await Bun.file(sessionFile).text()).toBe(kept);
  	});
  });

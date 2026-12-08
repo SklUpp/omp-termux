@@ -69,10 +69,10 @@ index 9a25f4a..8196c8e 100644
  	const manager = ompPath ? await managedInstallName(ompPath) : undefined;
  	if (manager) {
 diff --git a/packages/coding-agent/src/main.ts b/packages/coding-agent/src/main.ts
-index 1597827..062e25a 100644
+index c057ca9..7c9484f 100644
 --- a/packages/coding-agent/src/main.ts
 +++ b/packages/coding-agent/src/main.ts
-@@ -298,6 +298,12 @@ async function checkForNewVersion(currentVersion: string): Promise<string | unde
+@@ -299,6 +299,12 @@ async function checkForNewVersion(currentVersion: string): Promise<string | unde
  	if (!cfgStartupCheckUpdate.get(settings) && !cfgUpdateAuto.get(settings)) {
  		return;
  	}
@@ -86,7 +86,7 @@ index 1597827..062e25a 100644
  		// Checkouts update through git and a manager (Tern) updates its own omp.
  		if (isSourceCheckout() || (await managedInstallName(process.execPath))) return;
 diff --git a/packages/coding-agent/src/modes/controllers/command-controller.ts b/packages/coding-agent/src/modes/controllers/command-controller.ts
-index 6fc65df..22af1d5 100644
+index 4fc793a..99fb85b 100644
 --- a/packages/coding-agent/src/modes/controllers/command-controller.ts
 +++ b/packages/coding-agent/src/modes/controllers/command-controller.ts
 @@ -503,12 +503,15 @@ export class CommandController {
@@ -111,10 +111,10 @@ index 6fc65df..22af1d5 100644
  	}
  
 diff --git a/packages/coding-agent/src/modes/controllers/event-controller.ts b/packages/coding-agent/src/modes/controllers/event-controller.ts
-index 57bb35c..c9a4a8e 100644
+index 0046d59..2e2d4c9 100644
 --- a/packages/coding-agent/src/modes/controllers/event-controller.ts
 +++ b/packages/coding-agent/src/modes/controllers/event-controller.ts
-@@ -49,6 +49,7 @@ import type { NotificationRule } from "../../session/transcript/ttsr-notificatio
+@@ -51,6 +51,7 @@ import type { NotificationRule } from "../../session/transcript/ttsr-notificatio
  import { PROPOSE_COMMAND_NAME } from "../../tools/details/resolve";
  import type { TodoPhase } from "../../tools/details/todo";
  import { proposeDispatchDetails } from "../../tools/resolve";
@@ -122,7 +122,7 @@ index 57bb35c..c9a4a8e 100644
  import { cfgSpeechEnabled, cfgSpeechMode } from "../../tts/settings";
  import { SpeechEnhancer } from "../../tts/speech-enhancer";
  import { vocalizer } from "../../tts/vocalizer";
-@@ -360,6 +361,7 @@ export class EventController {
+@@ -362,6 +363,7 @@ export class EventController {
  	// mid-retry blip or the final settle — only the retry lifecycle events
  	// (never deferred) can tell them apart.
  	#retryPending = false;
@@ -130,7 +130,7 @@ index 57bb35c..c9a4a8e 100644
  	/** Next-message prediction offered as composer ghost text after a completed turn. */
  	readonly composerPrediction: ComposerPredictionController;
  	#ircExpiryTimers = new Map<string, NodeJS.Timeout>();
-@@ -589,6 +591,9 @@ export class EventController {
+@@ -596,6 +598,9 @@ export class EventController {
  		}
  		this.#ircExpiryTimers.clear();
  		this.#liveIrcCards.clear();
@@ -140,7 +140,7 @@ index 57bb35c..c9a4a8e 100644
  	}
  
  	/** Forget the current turn's tool-call bookkeeping: timeline cards, streamed-call routing, and reply blocks. */
-@@ -1422,6 +1427,7 @@ export class EventController {
+@@ -1480,6 +1485,7 @@ export class EventController {
  	}
  
  	async #handleAgentStart(_event: Extract<AgentSessionEvent, { type: "agent_start" }>): Promise<void> {
@@ -148,7 +148,7 @@ index 57bb35c..c9a4a8e 100644
  		// A loop started before the interrupt landed; that abort ends this loop
  		// as a plain user interrupt.
  		this.#stoppedWaiting = false;
-@@ -2611,23 +2617,30 @@ export class EventController {
+@@ -2694,23 +2700,30 @@ export class EventController {
  			this.ctx.clearWorking("turn");
  			return;
  		}
@@ -194,7 +194,7 @@ index 57bb35c..c9a4a8e 100644
  	}
  
  	/**
-@@ -3049,6 +3062,11 @@ export class EventController {
+@@ -3132,6 +3145,11 @@ export class EventController {
  			type: "error",
  			actions: "focus",
  		});
@@ -206,7 +206,7 @@ index 57bb35c..c9a4a8e 100644
  	}
  
  	sendCompletionNotification(event: Extract<AgentSessionEvent, { type: "agent_end" }>): void {
-@@ -3074,5 +3092,8 @@ export class EventController {
+@@ -3157,5 +3175,8 @@ export class EventController {
  			type: "completion",
  			actions: "focus",
  		});
@@ -216,10 +216,10 @@ index 57bb35c..c9a4a8e 100644
  	}
  }
 diff --git a/packages/coding-agent/src/modes/controllers/selector-controller.ts b/packages/coding-agent/src/modes/controllers/selector-controller.ts
-index 614fd2f..d220791 100644
+index 71dd375..90d34ff 100644
 --- a/packages/coding-agent/src/modes/controllers/selector-controller.ts
 +++ b/packages/coding-agent/src/modes/controllers/selector-controller.ts
-@@ -1871,8 +1871,10 @@ export class SelectorController {
+@@ -1973,8 +1973,10 @@ export class SelectorController {
  									this.ctx.showStatus("Nothing to copy in that item");
  									return;
  								}
@@ -296,29 +296,8 @@ index 574c856..9a78aa9 100644
  					ctx.showStatus(target.status);
  				} else ctx.showStatus(target ?? "Usage: /copy [code|cmd|link|local]");
  			}
-diff --git a/packages/coding-agent/src/system-prompt.ts b/packages/coding-agent/src/system-prompt.ts
-index 268a383..441c234 100644
---- a/packages/coding-agent/src/system-prompt.ts
-+++ b/packages/coding-agent/src/system-prompt.ts
-@@ -249,10 +249,15 @@ function renderActiveRepoContextPrompt(activeRepoContext: ActiveRepoContext | nu
- const SYSTEM_PROMPT_PREP_TIMEOUT_MS = 5000;
- /** Workstation facts the model needs to pick commands and paths: platform/release and CPU architecture. */
- function getEnvironmentInfo(): Array<{ label: string; value: string }> {
--	return [
-+	const items = [
- 		{ label: "OS", value: `${os.platform()} ${os.release()}` },
- 		{ label: "Arch", value: os.arch() },
- 	];
-+	if (process.platform === "android") {
-+		const prefix = process.env.OMP_ANDROID_PREFIX || process.env.PREFIX || "/data/data/com.termux/files/usr";
-+		items.push({ label: "Runtime", value: `Termux (PREFIX=${prefix}; Bionic/arm64, no /bin/bash or /tmp)` });
-+	}
-+	return items;
- }
- 
- /** Discover TITLE_SYSTEM.md file for automatic session-title prompt overrides */
 diff --git a/packages/coding-agent/src/tools/ask.ts b/packages/coding-agent/src/tools/ask.ts
-index 377efa5..e02c2ac 100644
+index 299fd38..dce887b 100644
 --- a/packages/coding-agent/src/tools/ask.ts
 +++ b/packages/coding-agent/src/tools/ask.ts
 @@ -59,6 +59,12 @@ import askBooldeckInvalidTemplate from "../prompts/tools/ask-booldeck-invalid.md
@@ -360,7 +339,7 @@ index 377efa5..e02c2ac 100644
  	}
  
  	async #answerImageBlocks(
-@@ -656,67 +670,83 @@ export class AskTool implements AgentTool<typeof askSchema, AskToolDetails>, Fil
+@@ -656,81 +670,97 @@ export class AskTool implements AgentTool<typeof askSchema, AskToolDetails>, Fil
  			throw new ToolAbortError("Ask tool was cancelled by the user");
  		};
  
@@ -389,7 +368,7 @@ index 377efa5..e02c2ac 100644
 +			await clearAndroidNotification(card.id).catch(() => {});
  		}
  
--		let answered: { data: HtmlFormData; notes?: OptionNote[]; timedOut?: boolean } | undefined;
+-		let answered: ExtensionFormDialogResult | undefined;
  		try {
 -			if (extensionUi.formDialog) {
 -				const formDialog = extensionUi.formDialog.bind(extensionUi);
@@ -426,13 +405,27 @@ index 377efa5..e02c2ac 100644
 -		}
  
 -		const notes = answered.notes?.length ? answered.notes : undefined;
--		// Each note numbers its markers from 1; shift them so `[Image #N]` indexes all result images.
+-		// Each note and each free-text answer numbers its markers from 1; shift them so `[Image #N]`
+-		// indexes every result image, in the order the images ride along in `content`.
 -		const answerImages: ImageContent[] = [];
 -		const resultNotes: OptionNote[] = [];
 -		for (const { images, ...note } of notes ?? []) {
 -			resultNotes.push({ ...note, text: shiftImageMarkers(note.text, answerImages.length, images?.length ?? 0) });
 -			if (images) answerImages.push(...images);
-+			let answered: { data: HtmlFormData; notes?: OptionNote[]; timedOut?: boolean } | undefined;
+-		}
+-		const data: HtmlFormData = { ...answered.data };
+-		for (const [name, images] of answered.images ?? []) {
+-			const offset = answerImages.length;
+-			answerImages.push(...images);
+-			const value = data[name];
+-			if (value === undefined) continue;
+-			// A checkbox group's Other answer is one entry of the array; shift every string the markers could sit in.
+-			data[name] = Array.isArray(value)
+-				? value.map(entry => (typeof entry === "string" ? shiftImageMarkers(entry, offset, images.length) : entry))
+-				: typeof value === "string"
+-					? shiftImageMarkers(value, offset, images.length)
+-					: value;
++			let answered: ExtensionFormDialogResult | undefined;
 +			try {
 +				if (extensionUi.formDialog) {
 +					const formDialog = extensionUi.formDialog.bind(extensionUi);
@@ -463,21 +456,35 @@ index 377efa5..e02c2ac 100644
 +			}
 +
 +			const notes = answered.notes?.length ? answered.notes : undefined;
-+			// Each note numbers its markers from 1; shift them so `[Image #N]` indexes all result images.
++			// Each note and each free-text answer numbers its markers from 1; shift them so `[Image #N]`
++			// indexes every result image, in the order the images ride along in `content`.
 +			const answerImages: ImageContent[] = [];
 +			const resultNotes: OptionNote[] = [];
 +			for (const { images, ...note } of notes ?? []) {
 +				resultNotes.push({ ...note, text: shiftImageMarkers(note.text, answerImages.length, images?.length ?? 0) });
 +				if (images) answerImages.push(...images);
 +			}
++			const data: HtmlFormData = { ...answered.data };
++			for (const [name, images] of answered.images ?? []) {
++				const offset = answerImages.length;
++				answerImages.push(...images);
++				const value = data[name];
++				if (value === undefined) continue;
++				// A checkbox group's Other answer is one entry of the array; shift every string the markers could sit in.
++				data[name] = Array.isArray(value)
++					? value.map(entry => (typeof entry === "string" ? shiftImageMarkers(entry, offset, images.length) : entry))
++					: typeof value === "string"
++						? shiftImageMarkers(value, offset, images.length)
++						: value;
++			}
 +			const details: AskToolDetails = {
-+				answers: formAnswers(form, answered.data),
++				answers: formAnswers(form, data),
 +				...(notes ? { notes: resultNotes } : {}),
 +				...(answered.timedOut ? { timedOut: true } : {}),
 +			};
 +			const text = prompt.render(askResultTemplate, {
 +				timedOut: answered.timedOut,
-+				json: JSON.stringify(answered.data, null, 2),
++				json: JSON.stringify(data, null, 2),
 +				notes: notes && resultNotes.map(note => ({ ...note, text: note.text.replace(/\s+/g, " ").trim() })),
 +			});
 +			const imageBlocks = await this.#answerImageBlocks(answerImages, signal);
@@ -486,13 +493,13 @@ index 377efa5..e02c2ac 100644
 +			await clearAndroidAskCard(askAndroidCard);
  		}
 -		const details: AskToolDetails = {
--			answers: formAnswers(form, answered.data),
+-			answers: formAnswers(form, data),
 -			...(notes ? { notes: resultNotes } : {}),
 -			...(answered.timedOut ? { timedOut: true } : {}),
 -		};
 -		const text = prompt.render(askResultTemplate, {
 -			timedOut: answered.timedOut,
--			json: JSON.stringify(answered.data, null, 2),
+-			json: JSON.stringify(data, null, 2),
 -			notes: notes && resultNotes.map(note => ({ ...note, text: note.text.replace(/\s+/g, " ").trim() })),
 -		});
 -		const imageBlocks = await this.#answerImageBlocks(answerImages, signal);
@@ -500,10 +507,10 @@ index 377efa5..e02c2ac 100644
  	}
  }
 diff --git a/packages/coding-agent/src/tools/browser/launch.ts b/packages/coding-agent/src/tools/browser/launch.ts
-index c916bd4..e42d9f6 100644
+index c3a37ca..e25a150 100644
 --- a/packages/coding-agent/src/tools/browser/launch.ts
 +++ b/packages/coding-agent/src/tools/browser/launch.ts
-@@ -386,8 +386,11 @@ async function loadBrowsers(): Promise<typeof BrowsersNs> {
+@@ -387,8 +387,11 @@ async function loadBrowsers(): Promise<typeof BrowsersNs> {
   * link clicks (#8673). Chrome for Testing uses a dedicated bundle id
   * (`com.google.chrome.for.testing`) that is never a user's default handler;
   * system Chrome is used on macOS only when Chrome for Testing cannot be
@@ -517,7 +524,7 @@ index c916bd4..e42d9f6 100644
   * cached under ~/.omp/puppeteer (getPuppeteerDir). Returns undefined when
   * platform detection fails (puppeteer default resolution takes over).
   * Exported so real-browser tests can probe launchability and skip on hosts
-@@ -396,7 +399,31 @@ async function loadBrowsers(): Promise<typeof BrowsersNs> {
+@@ -397,7 +400,31 @@ async function loadBrowsers(): Promise<typeof BrowsersNs> {
  let chromiumExecutablePromise: Promise<string | undefined> | undefined;
  export async function ensureChromiumExecutable(): Promise<string | undefined> {
  	const envPath = process.env.PUPPETEER_EXECUTABLE_PATH;
@@ -550,7 +557,7 @@ index c916bd4..e42d9f6 100644
  	// macOS: never route a background daemon through the user's GUI Chrome
  	// bundle; prefer the isolated Chrome for Testing binary instead (#8673).
  	const preferManagedChromium = process.platform === "darwin";
-@@ -538,14 +565,16 @@ function isExecutableFile(p: string): boolean {
+@@ -539,14 +566,16 @@ function isExecutableFile(p: string): boolean {
  async function isChromiumExecutable(p: string): Promise<boolean> {
  	if (!isExecutableFile(p)) return false;
  	// The version probe below launches the candidate. It exists to reject
@@ -575,7 +582,7 @@ index c916bd4..e42d9f6 100644
  	try {
  		const probeTimeoutMs = 3000;
  		const proc = Bun.spawn([p, "--version"], {
-@@ -685,6 +714,25 @@ function systemChromiumCandidates(
+@@ -683,6 +712,25 @@ function systemChromiumCandidates(
  			);
  			break;
  		}
@@ -601,7 +608,7 @@ index c916bd4..e42d9f6 100644
  		case "win32": {
  			const programFiles = process.env.ProgramFiles ?? "C:\\Program Files";
  			const programFilesX86 = process.env["ProgramFiles(x86)"] ?? "C:\\Program Files (x86)";
-diff --git a/packages/coding-agent/src/utils/android-helpers.ts b/packages/coding-agent/src/utils/android-helpers.ts
+diff --git b/packages/coding-agent/src/utils/android-helpers.ts b/packages/coding-agent/src/utils/android-helpers.ts
 new file mode 100644
 index 0000000..18428b8
 --- /dev/null
@@ -925,47 +932,7 @@ index a35a356..1182b96 100644
  	} finally {
  		releaseWrite?.();
  	}
-diff --git a/packages/coding-agent/src/utils/open.ts b/packages/coding-agent/src/utils/open.ts
-index 85281db..c0afcf6 100644
---- a/packages/coding-agent/src/utils/open.ts
-+++ b/packages/coding-agent/src/utils/open.ts
-@@ -80,6 +80,25 @@ function windowsOpenerCommand(target: string): string[] {
- 		Buffer.from(script, "utf16le").toString("base64"),
- 	];
- }
-+function androidOpenerCommand(target: string): string[] {
-+	const isUrl = URL_SCHEME_PATTERN.test(target) && !target.startsWith("file://");
-+	if (isUrl) {
-+		if ($which("termux-open-url")) return ["termux-open-url", target];
-+		if ($which("termux-open")) return ["termux-open", target];
-+		return ["xdg-open", target];
-+	}
-+	let localTarget = target;
-+	if (target.startsWith("file://")) {
-+		try {
-+			localTarget = url.fileURLToPath(target);
-+		} catch {
-+			localTarget = target;
-+		}
-+	}
-+	if ($which("termux-open")) return ["termux-open", localTarget];
-+	return ["xdg-open", target];
-+}
-+
- /** Open a URL or file path in the default browser/application. Best-effort, never throws. */
- export function openPath(urlOrPath: string): void {
- 	let cmd: string[];
-@@ -90,6 +109,9 @@ export function openPath(urlOrPath: string): void {
- 		case "win32":
- 			cmd = windowsOpenerCommand(urlOrPath);
- 			break;
-+		case "android":
-+			cmd = androidOpenerCommand(urlOrPath);
-+			break;
- 		default: {
- 			const wslPath = getExistingWslLocalPath(urlOrPath);
- 			cmd = wslPath ? ["wslview", wslPath] : ["xdg-open", urlOrPath];
-diff --git a/packages/coding-agent/test/android-helpers.test.ts b/packages/coding-agent/test/android-helpers.test.ts
+diff --git b/packages/coding-agent/test/android-helpers.test.ts b/packages/coding-agent/test/android-helpers.test.ts
 new file mode 100644
 index 0000000..c81775e
 --- /dev/null
@@ -1296,7 +1263,7 @@ index 98ca39a..a2dc6d1 100644
 +		error: error instanceof Error ? error.message : String(error),
 +	});
 +}
-diff --git a/packages/coding-agent/test/generator-android.test.ts b/packages/coding-agent/test/generator-android.test.ts
+diff --git b/packages/coding-agent/test/generator-android.test.ts b/packages/coding-agent/test/generator-android.test.ts
 new file mode 100644
 index 0000000..b27275e
 --- /dev/null
@@ -1512,7 +1479,7 @@ index 0000000..b27275e
 +	});
 +});
 diff --git a/packages/coding-agent/test/slash-commands/copy.test.ts b/packages/coding-agent/test/slash-commands/copy.test.ts
-index 7717cbd..d54ba9d 100644
+index c204b24..8b4290b 100644
 --- a/packages/coding-agent/test/slash-commands/copy.test.ts
 +++ b/packages/coding-agent/test/slash-commands/copy.test.ts
 @@ -75,6 +75,15 @@ describe("/copy slash command", () => {
@@ -1529,9 +1496,9 @@ index 7717cbd..d54ba9d 100644
 +	});
 +
  	it("creates and copies the session's local:// directory with /copy local", async () => {
- 		using tempDir = TempDir.createSync("@pi-copy-local-");
+ 		using tempDir = TempDir.createSync("pi-copy-local-");
  		const localRoot = path.join(tempDir.path(), "session", "local");
-diff --git a/packages/coding-agent/test/termux-notifications.test.ts b/packages/coding-agent/test/termux-notifications.test.ts
+diff --git b/packages/coding-agent/test/termux-notifications.test.ts b/packages/coding-agent/test/termux-notifications.test.ts
 new file mode 100644
 index 0000000..b56d3da
 --- /dev/null
@@ -2038,7 +2005,7 @@ index 0000000..b56d3da
 +		expect(calls).toEqual([["termux-notification-remove", statusId]]);
 +	});
 +});
-diff --git a/packages/coding-agent/test/tools/browser-android-chromium.test.ts b/packages/coding-agent/test/tools/browser-android-chromium.test.ts
+diff --git b/packages/coding-agent/test/tools/browser-android-chromium.test.ts b/packages/coding-agent/test/tools/browser-android-chromium.test.ts
 new file mode 100644
 index 0000000..7720ed1
 --- /dev/null
@@ -2356,50 +2323,11 @@ index 36edb6b..8d2c6d5 100644
  describe("readMacFileUrlsFromClipboard", () => {
  	it("returns an empty list on non-darwin platforms without spawning osascript", async () => {
  		on("linux");
-diff --git a/packages/coding-agent/test/utils/open.test.ts b/packages/coding-agent/test/utils/open.test.ts
-index bdaa594..e02bac3 100644
---- a/packages/coding-agent/test/utils/open.test.ts
-+++ b/packages/coding-agent/test/utils/open.test.ts
-@@ -133,4 +133,34 @@ describe("openPath", () => {
- 		expect(warnSpy.mock.calls[0]?.[1]).toMatchObject({ code: "ENOENT", target: "mailto:" });
- 		expect(warnSpy.mock.calls[1]?.[1]).toMatchObject({ target: "C:\\notes\\a#b.html" });
- 	});
-+
-+	it("routes URLs to termux-open-url and file targets to termux-open on android", () => {
-+		setPlatform("android");
-+		vi.spyOn(piUtils, "$which").mockImplementation(command =>
-+			command === "termux-open-url" || command === "termux-open"
-+				? `/data/data/com.termux/files/usr/bin/${command}`
-+				: null,
-+		);
-+		const spawn = spySpawn();
-+
-+		openPath("https://example.com/auth?code=1");
-+		openPath("file:///data/data/com.termux/files/home/report.html");
-+		openPath("/data/data/com.termux/files/home/notes.md");
-+
-+		expect(spawn.cmds()).toEqual([
-+			["termux-open-url", "https://example.com/auth?code=1"],
-+			["termux-open", "/data/data/com.termux/files/home/report.html"],
-+			["termux-open", "/data/data/com.termux/files/home/notes.md"],
-+		]);
-+	});
-+
-+	it("falls back to xdg-open on android when Termux openers are unavailable", () => {
-+		setPlatform("android");
-+		vi.spyOn(piUtils, "$which").mockReturnValue(null);
-+		const spawn = spySpawn();
-+
-+		openPath("https://example.com");
-+
-+		expect(spawn.cmds()).toEqual([["xdg-open", "https://example.com"]]);
-+	});
- });
 diff --git a/packages/tui/src/driver/session.ts b/packages/tui/src/driver/session.ts
-index a142d17..7e67cd2 100644
+index 2cddb21..c1ce41e 100644
 --- a/packages/tui/src/driver/session.ts
 +++ b/packages/tui/src/driver/session.ts
-@@ -67,13 +67,15 @@ export function terminalCapabilities(): TerminalCapabilities {
+@@ -79,13 +79,15 @@ export function terminalCapabilities(): TerminalCapabilities {
   * Write an out-of-band escape sequence: through the running driver, else
   * straight to stdout (best-effort; a closed stdout never throws into the
   * caller). A worker thread cannot reach the main thread's driver and would
@@ -2419,7 +2347,7 @@ index a142d17..7e67cd2 100644
  	}
  	// An `error` listener keeps EPIPE/EIO on a closed stdout from crashing the process.
  	if (!stdoutErrorsHandled) {
-@@ -82,8 +84,10 @@ export function writeTerminalSequence(data: string): void {
+@@ -94,8 +96,10 @@ export function writeTerminalSequence(data: string): void {
  	}
  	try {
  		process.stdout.write(data);
