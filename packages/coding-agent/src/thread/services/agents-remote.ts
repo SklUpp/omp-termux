@@ -12,7 +12,7 @@
 import { logger } from "@oh-my-pi/pi-utils";
 import type { AgentAwaitsApi } from "../../registry/agent-awaits";
 import type { AgentLifecycleApi, PersistedSubagentReviverFactory } from "../../registry/agent-lifecycle";
-import type { AgentRegistryApi, RegistryEvent, RegistryListener } from "../../registry/agent-registry";
+import type { AgentRef, AgentRegistryApi, RegistryEvent, RegistryListener } from "../../registry/agent-registry";
 import type { IrcBusApi } from "../../irc/bus";
 import type { AgentSessionHandle } from "../../session/agent-session-handle";
 import { type RemoteObject, remoteClass } from "../rpc";
@@ -148,6 +148,10 @@ export class RemoteAgentLifecycle
 	/** Identity across the link: only main's registry (this worker's proxy of it) is managed. */
 	manages(registry: AgentRegistryApi): boolean {
 		return registry instanceof RemoteAgentRegistry && this.#remote.callSync("manages", registry);
+	}
+
+	reserve(_id: string, _expected: AgentRef): Promise<() => void> {
+		return Promise.reject(new Error("Isolation handoff holds are owned by the main thread"));
 	}
 
 	dispose(_deadlineAt?: number): Promise<void> {
