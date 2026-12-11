@@ -33,11 +33,11 @@ pub struct NativeWork(());
 /// Count a blocking native job as running until the guard drops.
 #[inline]
 #[cfg_attr(
-	not(all(target_os = "linux", target_env = "gnu")),
-	expect(clippy::missing_const_for_fn, reason = "only the glibc build calls into the allocator")
+	not(any(all(target_os = "linux", target_env = "gnu"), target_os = "android")),
+	expect(clippy::missing_const_for_fn, reason = "only glibc and android builds call into the allocator")
 )]
 pub fn native_work() -> NativeWork {
-	#[cfg(all(target_os = "linux", target_env = "gnu"))]
+	#[cfg(any(all(target_os = "linux", target_env = "gnu"), target_os = "android"))]
 	allocator::begin();
 	NativeWork(())
 }
@@ -45,7 +45,7 @@ pub fn native_work() -> NativeWork {
 impl Drop for NativeWork {
 	#[inline]
 	fn drop(&mut self) {
-		#[cfg(all(target_os = "linux", target_env = "gnu"))]
+		#[cfg(any(all(target_os = "linux", target_env = "gnu"), target_os = "android"))]
 		allocator::end();
 	}
 }
@@ -54,11 +54,11 @@ impl Drop for NativeWork {
 /// after the next quiet period.
 #[inline]
 #[cfg_attr(
-	not(all(target_os = "linux", target_env = "gnu")),
-	expect(clippy::missing_const_for_fn, reason = "only the glibc build calls into the allocator")
+	not(any(all(target_os = "linux", target_env = "gnu"), target_os = "android")),
+	expect(clippy::missing_const_for_fn, reason = "only glibc and android builds call into the allocator")
 )]
 pub fn released() {
-	#[cfg(all(target_os = "linux", target_env = "gnu"))]
+	#[cfg(any(all(target_os = "linux", target_env = "gnu"), target_os = "android"))]
 	allocator::settled();
 }
 
@@ -109,7 +109,7 @@ impl<T: napi::bindgen_prelude::ToNapiValue> napi::bindgen_prelude::ToNapiValue f
 	}
 }
 
-#[cfg(any(all(target_os = "linux", target_env = "gnu"), test))]
+#[cfg(any(all(target_os = "linux", target_env = "gnu"), target_os = "android", test))]
 mod allocator {
 	use std::time::Duration;
 
@@ -118,7 +118,7 @@ mod allocator {
 	/// Quiet time after the last job before trimming: long enough to skip the
 	/// gaps inside a burst of tool calls, short enough to trim while the agent
 	/// waits on the model or the user.
-	#[cfg(all(target_os = "linux", target_env = "gnu"))]
+	#[cfg(any(all(target_os = "linux", target_env = "gnu"), target_os = "android"))]
 	const QUIET_PERIOD: Duration = Duration::from_secs(5);
 
 	/// Running jobs and how much finished work the last trim covered.
@@ -200,10 +200,10 @@ mod allocator {
 		}
 	}
 
-	#[cfg(all(target_os = "linux", target_env = "gnu"))]
+	#[cfg(any(all(target_os = "linux", target_env = "gnu"), target_os = "android"))]
 	static TRIMMER: Trimmer = Trimmer::new();
 
-	#[cfg(all(target_os = "linux", target_env = "gnu"))]
+	#[cfg(any(all(target_os = "linux", target_env = "gnu"), target_os = "android"))]
 	pub(super) fn begin() {
 		static STARTED: std::sync::Once = std::sync::Once::new();
 		STARTED.call_once(|| {
@@ -218,22 +218,35 @@ mod allocator {
 		TRIMMER.begin();
 	}
 
-	#[cfg(all(target_os = "linux", target_env = "gnu"))]
+	#[cfg(any(all(target_os = "linux", target_env = "gnu"), target_os = "android"))]
 	pub(super) fn end() {
 		TRIMMER.end();
 	}
 
-	#[cfg(all(target_os = "linux", target_env = "gnu"))]
+	#[cfg(any(all(target_os = "linux", target_env = "gnu"), target_os = "android"))]
 	pub(super) fn settled() {
 		TRIMMER.settled();
 	}
 
-	#[cfg(all(target_os = "linux", target_env = "gnu"))]
+	#[cfg(target_os = "android")]
+	const M_PURGE: libc::c_int = -101;
+
+	#[cfg(target_os = "android")]
+	unsafe extern "C" {
+		fn mallopt(param: libc::c_int, value: libc::c_int) -> libc::c_int;
+	}
+
+	#[cfg(any(all(target_os = "linux", target_env = "gnu"), target_os = "android"))]
 	fn release_unused_pages() {
-		// SAFETY: malloc_trim is thread-safe, accepts any padding size, and only
-		// releases free allocator pages; live allocations remain valid.
+		// SAFETY: malloc_trim / mallopt(M_PURGE, 0) are thread-safe and only
+		// release unused allocator pages; live allocations remain valid.
+		#[cfg(all(target_os = "linux", target_env = "gnu"))]
 		unsafe {
 			libc::malloc_trim(0);
+		}
+		#[cfg(target_os = "android")]
+		unsafe {
+			let _ = mallopt(M_PURGE, 0);
 		}
 	}
 

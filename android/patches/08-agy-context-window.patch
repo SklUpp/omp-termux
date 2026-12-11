@@ -1,0 +1,217 @@
+diff --git a/packages/ai/CHANGELOG.md b/packages/ai/CHANGELOG.md
+index b813bca9a6..4d0e12e0d4 100644
+--- a/packages/ai/CHANGELOG.md
++++ b/packages/ai/CHANGELOG.md
+@@ -17,6 +17,7 @@
+ ### Fixed
+ 
+ - Antigravity CLI now launches agy's stock agent instead of the bridge agent that excluded Antigravity's identity, so ACP requests keep the vendor identity while omp supplies project context and MCP tools
++- Antigravity CLI context occupancy is measured against omp's configured model window instead of agy's reported window, so compaction uses the same window as the model catalog
+ - Kiro responses record the credits they billed, and mark token counts unknown instead of 0 when the runtime reports none ([#22200](https://github.com/can1357/oh-my-pi/issues/22200))
+ - Fixed Antigravity CLI turns recording $0 cost instead of the equivalent pay-as-you-go cost at the model's list prices ([#22222](https://github.com/can1357/oh-my-pi/issues/22222)).
+ - Fixed `omp -p` with an Anthropic model exiting 1 with an uncaught `TimeoutError` about 10 seconds after start, and the Anthropic connection prewarm not leaving a reusable connection behind ([#22218](https://github.com/can1357/oh-my-pi/issues/22218))
+diff --git a/packages/ai/src/providers/antigravity-cli/host.ts b/packages/ai/src/providers/antigravity-cli/host.ts
+index 58d0ea29b2..7516941a98 100644
+--- a/packages/ai/src/providers/antigravity-cli/host.ts
++++ b/packages/ai/src/providers/antigravity-cli/host.ts
+@@ -67,6 +67,19 @@ const NOTICE_MARK = /^[^\S\n]*(?:⚠\uFE0F?[^\S\n]*)?/;
+ const NOTICE_HEAD = "API error (attempt ";
+ const NOTICE_ATTEMPT = /^\d*$|^\d+\)(?::.*)?$/;
+ 
++/**
++ * omp compacts against its own `model.contextWindow`, while ACP reports the
++ * server's window in `usage_update.size`. Normalize the occupancy before omp's
++ * threshold decision; keep the raw count when either window is unusable.
++ */
++export function alignContextTokens(used: number, size: number, ompContextWindow?: number): number {
++	if (!Number.isSafeInteger(used) || used < 0) return used;
++	if (!Number.isSafeInteger(size) || size <= 0) return used;
++	if (ompContextWindow === undefined || !Number.isSafeInteger(ompContextWindow) || ompContextWindow <= 0) return used;
++	const scaled = Math.round((used / size) * ompContextWindow);
++	return Number.isSafeInteger(scaled) && scaled >= 0 ? scaled : used;
++}
++
+ /** Per-step request settings. */
+ export interface AgyStepOptions {
+ 	cwd?: string;
+@@ -197,6 +210,8 @@ export class AgyHost implements ProviderSessionState {
+ 	#loading: object | undefined;
+ 	#idleStop: AgyTimer | undefined;
+ 	#contextTokens = 0;
++	#contextSize: number | undefined;
++	#contextWindow: number | undefined;
+ 	/** Trailing line of streamed text withheld because it may still become a quota retry notice. */
+ 	#held: { kind: "text" | "thinking"; text: string } | undefined;
+ 	#announced = new Map<string, number>();
+@@ -244,6 +259,7 @@ export class AgyHost implements ProviderSessionState {
+ 	/** Emit one assistant step, parking at a tool call or finishing at the ACP turn end. */
+ 	async step(model: Model, context: Context, options: AgyStepOptions, writer: StepWriter): Promise<void> {
+ 		if (this.#step) throw new Error("Antigravity CLI is already running a request for this session");
++		this.#contextWindow = model.contextWindow ?? undefined;
+ 		this.#cancelIdleStop();
+ 		const step: ActiveStep = {
+ 			writer,
+@@ -340,6 +356,7 @@ export class AgyHost implements ProviderSessionState {
+ 					defaultEffort: thoughtLevel(created.configOptions),
+ 				};
+ 				this.#contextTokens = 0;
++				this.#contextSize = undefined;
+ 			}
+ 			await this.#setup(this.#configure(model, options.reasoning));
+ 			step.controller.signal.throwIfAborted();
+@@ -578,6 +595,7 @@ export class AgyHost implements ProviderSessionState {
+ 				defaultEffort: thoughtLevel(loaded.configOptions),
+ 			};
+ 			this.#contextTokens = 0;
++			this.#contextSize = undefined;
+ 		} finally {
+ 			if (this.#loading === loading) this.#loading = undefined;
+ 		}
+@@ -589,6 +607,8 @@ export class AgyHost implements ProviderSessionState {
+ 		const connection = this.#requireProcess().connection;
+ 		const agyModel = agyModelValue(model, effort, conversation.agyModels);
+ 		if (conversation.agyModel !== agyModel) {
++			// A switched model reports its own window; keep the old size only if configuration resends one.
++			this.#contextSize = undefined;
+ 			const response = await connection.setSessionConfigOption({
+ 				sessionId: conversation.id,
+ 				configId: "model",
+@@ -613,6 +633,12 @@ export class AgyHost implements ProviderSessionState {
+ 		conversation.requestedEffort = effort;
+ 	}
+ 
++	/** Occupancy measured in the active model's window, or the raw ACP count when its size is unknown. */
++	#occupancy(): number {
++		if (this.#contextSize === undefined) return this.#contextTokens;
++		return alignContextTokens(this.#contextTokens, this.#contextSize, this.#contextWindow);
++	}
++
+ 	#prompt(blocks: ContentBlock[]): void {
+ 		const conversation = this.#conversation;
+ 		if (!conversation) throw new Error("Antigravity CLI conversation is unavailable");
+@@ -763,7 +789,7 @@ export class AgyHost implements ProviderSessionState {
+ 		this.#pending = pending;
+ 		this.#releaseHeld(step.writer);
+ 		step.writer.toolCall(pending.call);
+-		step.writer.usage(this.#contextTokens);
++		step.writer.usage(this.#occupancy());
+ 		const transcript = [...step.messages, step.writer.output];
+ 		const digest = transcriptDigest(transcript);
+ 		step.writer.finish("toolUse", { type: "antigravityCli", conversationId, digest });
+@@ -802,9 +828,14 @@ export class AgyHost implements ProviderSessionState {
+ 	}
+ 
+ 	#onUpdate(notification: SessionNotification): void {
+-		if (this.#loading || !this.#turn || notification.sessionId !== this.#conversation?.id || this.#turn.cancelling)
+-			return;
++		if (this.#loading || notification.sessionId !== this.#conversation?.id || this.#turn?.cancelling) return;
+ 		const update = notification.update;
++		if (update.sessionUpdate === "usage_update") {
++			this.#contextTokens = update.used;
++			this.#contextSize = update.size;
++			return;
++		}
++		if (!this.#turn) return;
+ 		const writer = this.#step?.aborted ? undefined : this.#step?.writer;
+ 		switch (update.sessionUpdate) {
+ 			case "agent_message_chunk":
+@@ -817,9 +848,6 @@ export class AgyHost implements ProviderSessionState {
+ 				);
+ 				return;
+ 			}
+-			case "usage_update":
+-				this.#contextTokens = update.used;
+-				return;
+ 			case "tool_call": {
+ 				const name = MCP_TOOL_NAME.exec(update.title)?.[1];
+ 				if (!name) return;
+@@ -895,7 +923,7 @@ export class AgyHost implements ProviderSessionState {
+ 			this.#fail(new Error("Antigravity CLI ended the request without a usable response"));
+ 			return;
+ 		}
+-		writer.usage(this.#contextTokens, response.usage);
++		writer.usage(this.#occupancy(), response.usage);
+ 		const transcript = [...step.messages, writer.output];
+ 		const digest = transcriptDigest(transcript);
+ 		let checkpoint: AntigravityCliCheckpoint | undefined;
+diff --git a/packages/ai/test/antigravity-cli-host.test.ts b/packages/ai/test/antigravity-cli-host.test.ts
+index a0381a524b..d9e4e21f5a 100644
+--- a/packages/ai/test/antigravity-cli-host.test.ts
++++ b/packages/ai/test/antigravity-cli-host.test.ts
+@@ -5,6 +5,7 @@ import * as path from "node:path";
+ import {
+ 	AgyHost,
+ 	agyAcpArgs,
++	alignContextTokens,
+ 	type AgyConnection,
+ 	type AgyTransport,
+ 	type AgyTransportOptions,
+@@ -44,6 +45,7 @@ class Harness {
+ 	readonly loadSessions: string[] = [];
+ 	readonly sessions: string[] = [];
+ 	readonly geminiDir = fs.mkdtempSync(path.join(os.tmpdir(), "agy-host-test-"));
++	usageUpdate: { used: number; size: number } | undefined;
+ 
+ 	schedule = (delayMs: number, callback: () => void): FakeTimer => {
+ 		const timer: FakeTimer = { delayMs, callback, cancelled: false, cancel: () => (timer.cancelled = true) };
+@@ -69,6 +71,8 @@ class Harness {
+ 			closeSession: async () => ({}),
+ 			setSessionConfigOption: async () => ({ configOptions: [] }),
+ 			prompt: async (params: { sessionId: string }) => {
++				if (this.usageUpdate)
++					this.emitUsage(options, params.sessionId, this.usageUpdate.used, this.usageUpdate.size);
+ 				this.emitText(options, params.sessionId, "ok");
+ 				return { stopReason: "end_turn" };
+ 			},
+@@ -86,6 +90,10 @@ class Harness {
+ 		});
+ 	}
+ 
++	emitUsage(options: AgyTransportOptions, sessionId: string, used: number, size: number): void {
++		options.onUpdate({ sessionId, update: { sessionUpdate: "usage_update", used, size } });
++	}
++
+ 	writer(): StepWriter {
+ 		return new StepWriter(this.model, new AssistantMessageEventStream());
+ 	}
+@@ -124,6 +132,20 @@ function readResult(writer: StepWriter, text: string): ToolResultMessage {
+ 	};
+ }
+ 
++describe("alignContextTokens", () => {
++	it("scales ACP occupancy into omp's configured context window", () => {
++		expect(alignContextTokens(500_000, 1_000_000, 200_000)).toBe(100_000);
++		expect(alignContextTokens(2, 3, 100)).toBe(67);
++	});
++
++	it("keeps the raw count when either window is unusable", () => {
++		expect(alignContextTokens(408, 0, 200_000)).toBe(408);
++		expect(alignContextTokens(408, 1_000)).toBe(408);
++		expect(alignContextTokens(408, 1_000, 0)).toBe(408);
++		expect(alignContextTokens(1.5, 1_000, 200_000)).toBe(1.5);
++	});
++});
++
+ it("launches agy without the bridge agent so Antigravity keeps its identity", () => {
+ 	const args = agyAcpArgs("/tmp/agy-gemini", 4317);
+ 	expect(args).toEqual([
+@@ -155,6 +177,19 @@ it("rejects an oversized UTF-8 replay before starting a new conversation", async
+ 	}
+ });
+ 
++it("reports ACP occupancy scaled into the active model's window", async () => {
++	const harness = new Harness();
++	const host = new AgyHost(harness.geminiDir, { schedule: harness.schedule, startTransport: harness.startTransport });
++	try {
++		harness.usageUpdate = { used: 500_000, size: 1_000_000 };
++		const writer = await harness.step([user("hello")], host);
++		expect(writer.output.usage.contextTokens).toBe(100_000);
++	} finally {
++		host.close();
++		fs.rmSync(harness.geminiDir, { recursive: true, force: true });
++	}
++});
++
+ it("prices a turn's reported usage at the model's list rates", () => {
+ 	const model = testModel("antigravity-acp", "antigravity-cli", "gemini-4-neon", {
+ 		cost: { input: 3, output: 15, cacheRead: 0.15, cacheWrite: 0 },
