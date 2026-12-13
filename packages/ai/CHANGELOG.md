@@ -5,9 +5,19 @@
 ### Added
 
 - Image models honor `compat.extraBody` from `models.yml`, so provider-specific request fields such as SenseNova's `watermark: false` reach image generation and edit requests ([#22140](https://github.com/can1357/oh-my-pi/pull/22140) by [@Golden0Voyager](https://github.com/Golden0Voyager))
+- Added Sign in with Google (AI Ultra) for Gemini on a Google AI Ultra plan, with device-held DPoP keys, 7-day grants, and Disconnect revoking the grant at Google
+- Added plan-off handling for Google AI Ultra: a grant without the plan scope stays signed in shown as off, and the next sign-in forces Google's consent screen
+- Added upgrade guidance when Google refuses an account without an eligible Google AI Ultra plan instead of treating the credential as dead
+- Added separate daily quota pools per Gemini model family for Google AI Ultra so one capped family leaves the other models selectable
+
+### Changed
+
+- Changed the client-disabled Google error to report that Google turned off access for omp's sign-in
 
 ### Fixed
 
+- Antigravity CLI now launches agy's stock agent instead of the bridge agent that excluded Antigravity's identity, so ACP requests keep the vendor identity while omp supplies project context and MCP tools
+- Antigravity CLI context occupancy is measured against omp's configured model window instead of agy's reported window, so compaction uses the same window as the model catalog
 - Kiro responses record the credits they billed, and mark token counts unknown instead of 0 when the runtime reports none ([#22200](https://github.com/can1357/oh-my-pi/issues/22200))
 - Fixed Antigravity CLI turns recording $0 cost instead of the equivalent pay-as-you-go cost at the model's list prices ([#22222](https://github.com/can1357/oh-my-pi/issues/22222)).
 - Fixed `omp -p` with an Anthropic model exiting 1 with an uncaught `TimeoutError` about 10 seconds after start, and the Anthropic connection prewarm not leaving a reusable connection behind ([#22218](https://github.com/can1357/oh-my-pi/issues/22218))

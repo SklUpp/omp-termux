@@ -27,7 +27,6 @@ import type {
 } from "../../types";
 import { normalizeSchemaForMCP, toolWireSchema } from "../../utils/schema";
 import { type JsonSchemaValidationResult, validateJsonSchemaValue } from "../../utils/schema/json-schema-validator";
-import agentDefinition from "./agent.md" with { type: "text" };
 import { resolveAgyBinary } from "./binary";
 import {
 	conversationStorePath,
@@ -49,7 +48,6 @@ import {
 } from "./reconcile";
 import type { StepWriter } from "./step-writer";
 
-const AGENT_NAME = "bridge";
 const STARTUP_TIMEOUT_MS = 60_000;
 const ANNOUNCEMENT_TIMEOUT_MS = 2_000;
 // Leave enough time to force-stop a process that never acknowledges cancellation.
@@ -68,6 +66,19 @@ const QUOTA_EXHAUSTED = /\bRESOURCE_EXHAUSTED\b|\bcode 429\b|\b[Qq]uota reached\
 const NOTICE_MARK = /^[^\S\n]*(?:⚠\uFE0F?[^\S\n]*)?/;
 const NOTICE_HEAD = "API error (attempt ";
 const NOTICE_ATTEMPT = /^\d*$|^\d+\)(?::.*)?$/;
+
+/**
+ * omp compacts against its own `model.contextWindow`, while ACP reports the
+ * server's window in `usage_update.size`. Normalize the occupancy before omp's
+ * threshold decision; keep the raw count when either window is unusable.
+ */
+export function alignContextTokens(used: number, size: number, ompContextWindow?: number): number {
+	if (!Number.isSafeInteger(used) || used < 0) return used;
+	if (!Number.isSafeInteger(size) || size <= 0) return used;
+	if (ompContextWindow === undefined || !Number.isSafeInteger(ompContextWindow) || ompContextWindow <= 0) return used;
+	const scaled = Math.round((used / size) * ompContextWindow);
+	return Number.isSafeInteger(scaled) && scaled >= 0 ? scaled : used;
+}
 
 /** Per-step request settings. */
 export interface AgyStepOptions {
@@ -199,6 +210,8 @@ export class AgyHost implements ProviderSessionState {
 	#loading: object | undefined;
 	#idleStop: AgyTimer | undefined;
 	#contextTokens = 0;
+	#contextSize: number | undefined;
+	#contextWindow: number | undefined;
 	/** Trailing line of streamed text withheld because it may still become a quota retry notice. */
 	#held: { kind: "text" | "thinking"; text: string } | undefined;
 	#announced = new Map<string, number>();
@@ -246,6 +259,7 @@ export class AgyHost implements ProviderSessionState {
 	/** Emit one assistant step, parking at a tool call or finishing at the ACP turn end. */
 	async step(model: Model, context: Context, options: AgyStepOptions, writer: StepWriter): Promise<void> {
 		if (this.#step) throw new Error("Antigravity CLI is already running a request for this session");
+		this.#contextWindow = model.contextWindow ?? undefined;
 		this.#cancelIdleStop();
 		const step: ActiveStep = {
 			writer,
@@ -342,6 +356,7 @@ export class AgyHost implements ProviderSessionState {
 					defaultEffort: thoughtLevel(created.configOptions),
 				};
 				this.#contextTokens = 0;
+				this.#contextSize = undefined;
 			}
 			await this.#setup(this.#configure(model, options.reasoning));
 			step.controller.signal.throwIfAborted();
@@ -580,6 +595,7 @@ export class AgyHost implements ProviderSessionState {
 				defaultEffort: thoughtLevel(loaded.configOptions),
 			};
 			this.#contextTokens = 0;
+			this.#contextSize = undefined;
 		} finally {
 			if (this.#loading === loading) this.#loading = undefined;
 		}
@@ -591,6 +607,8 @@ export class AgyHost implements ProviderSessionState {
 		const connection = this.#requireProcess().connection;
 		const agyModel = agyModelValue(model, effort, conversation.agyModels);
 		if (conversation.agyModel !== agyModel) {
+			// A switched model reports its own window; keep the old size only if configuration resends one.
+			this.#contextSize = undefined;
 			const response = await connection.setSessionConfigOption({
 				sessionId: conversation.id,
 				configId: "model",
@@ -613,6 +631,12 @@ export class AgyHost implements ProviderSessionState {
 			conversation.effort = desired;
 		}
 		conversation.requestedEffort = effort;
+	}
+
+	/** Occupancy measured in the active model's window, or the raw ACP count when its size is unknown. */
+	#occupancy(): number {
+		if (this.#contextSize === undefined) return this.#contextTokens;
+		return alignContextTokens(this.#contextTokens, this.#contextSize, this.#contextWindow);
 	}
 
 	#prompt(blocks: ContentBlock[]): void {
@@ -765,7 +789,7 @@ export class AgyHost implements ProviderSessionState {
 		this.#pending = pending;
 		this.#releaseHeld(step.writer);
 		step.writer.toolCall(pending.call);
-		step.writer.usage(this.#contextTokens);
+		step.writer.usage(this.#occupancy());
 		const transcript = [...step.messages, step.writer.output];
 		const digest = transcriptDigest(transcript);
 		step.writer.finish("toolUse", { type: "antigravityCli", conversationId, digest });
@@ -804,9 +828,14 @@ export class AgyHost implements ProviderSessionState {
 	}
 
 	#onUpdate(notification: SessionNotification): void {
-		if (this.#loading || !this.#turn || notification.sessionId !== this.#conversation?.id || this.#turn.cancelling)
-			return;
+		if (this.#loading || notification.sessionId !== this.#conversation?.id || this.#turn?.cancelling) return;
 		const update = notification.update;
+		if (update.sessionUpdate === "usage_update") {
+			this.#contextTokens = update.used;
+			this.#contextSize = update.size;
+			return;
+		}
+		if (!this.#turn) return;
 		const writer = this.#step?.aborted ? undefined : this.#step?.writer;
 		switch (update.sessionUpdate) {
 			case "agent_message_chunk":
@@ -819,9 +848,6 @@ export class AgyHost implements ProviderSessionState {
 				);
 				return;
 			}
-			case "usage_update":
-				this.#contextTokens = update.used;
-				return;
 			case "tool_call": {
 				const name = MCP_TOOL_NAME.exec(update.title)?.[1];
 				if (!name) return;
@@ -897,7 +923,7 @@ export class AgyHost implements ProviderSessionState {
 			this.#fail(new Error("Antigravity CLI ended the request without a usable response"));
 			return;
 		}
-		writer.usage(this.#contextTokens, response.usage);
+		writer.usage(this.#occupancy(), response.usage);
 		const transcript = [...step.messages, writer.output];
 		const digest = transcriptDigest(transcript);
 		let checkpoint: AntigravityCliCheckpoint | undefined;
@@ -935,31 +961,16 @@ async function startTransport(options: AgyTransportOptions): Promise<AgyTranspor
 	const binary = await resolveAgyBinary();
 	options.signal.throwIfAborted();
 	if (!$which("nc")) throw new Error("Antigravity CLI needs nc (netcat) on PATH for its tool bridge");
-	await writeAgentDefinition(options.geminiDir);
-	options.signal.throwIfAborted();
 	let closeProcess: (() => void) | undefined;
 	const bridge = new McpBridge(options.tools, options.onCall, () => closeProcess?.());
 	try {
-		const child = Bun.spawn(
-			[
-				binary,
-				"acp",
-				"--agent",
-				AGENT_NAME,
-				"--gemini-dir",
-				options.geminiDir,
-				"--ide-mcp-port",
-				String(bridge.port),
-				"--dangerously-skip-permissions",
-			],
-			{
-				cwd: options.cwd,
-				stdin: "pipe",
-				stdout: "pipe",
-				stderr: "ignore",
-				env: { ...Bun.env, ...agyCredentialEnv(), AGY_CLI_DISABLE_AUTO_UPDATE: "1" },
-			},
-		);
+		const child = Bun.spawn([binary, ...agyAcpArgs(options.geminiDir, bridge.port)], {
+			cwd: options.cwd,
+			stdin: "pipe",
+			stdout: "pipe",
+			stderr: "ignore",
+			env: { ...Bun.env, ...agyCredentialEnv(), AGY_CLI_DISABLE_AUTO_UPDATE: "1" },
+		});
 		let closed = false;
 		const close = () => {
 			if (closed) return;
@@ -996,10 +1007,15 @@ async function startTransport(options: AgyTransportOptions): Promise<AgyTranspor
 	}
 }
 
-async function writeAgentDefinition(geminiDir: string): Promise<void> {
-	const file = Bun.file(path.join(geminiDir, "config", "agents", `${AGENT_NAME}.md`));
-	if ((await file.exists()) && (await file.text()) === agentDefinition) return;
-	await Bun.write(file, agentDefinition);
+/**
+ * Launch agy's own agent. The previous `--agent bridge` definition set
+ * `excludeDefaultComponents: true`, which removed agy's identity; appending
+ * omp's prompt then made omp the agent. Keeping the stock agent leaves
+ * Antigravity's identity authoritative while `_meta` still carries omp's
+ * project context and the MCP tool bridge.
+ */
+export function agyAcpArgs(geminiDir: string, ideMcpPort: number): string[] {
+	return ["acp", "--gemini-dir", geminiDir, "--ide-mcp-port", String(ideMcpPort), "--dangerously-skip-permissions"];
 }
 
 function systemMeta(system: string): Record<string, unknown> {

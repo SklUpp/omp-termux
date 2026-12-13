@@ -82,10 +82,15 @@ Run one agent synchronously.
 {% endif %}
 {% if isolationEnabled %}
 {% if applyIsolatedChanges %}
+{% if deferIntegration %}
+- `isolated`: worktree; successful changes stay there until you write `/integrate` to `worktree://<id>` (deferred integration).
+{% else %}
 - `isolated`: worktree; successful changes apply to parent.
+{% endif %}
 {% else %}
 - `isolated`: worktree; changes retained, not applied.
 {% endif %}
+- `repoRoot`: with `isolated`, an explicit repo root to copy when the work belongs to a DIFFERENT repo than the current cwd (`isolated` alone always uses the current cwd's repo). `repoRoot` alone enables nothing, and it never changes the parent cwd.
 {% endif %}
 
 Shared edits need one integration owner; give each task its files{% if not batchEnabled %} and interfaces{% endif %}.

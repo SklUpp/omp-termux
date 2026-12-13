@@ -1,11 +1,16 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "bun:test";
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "bun:test";
 import * as fs from "node:fs/promises";
 import * as os from "node:os";
 import * as path from "node:path";
 import { removeWithRetries, setAgentDir, setProjectDir, VERSION } from "@oh-my-pi/pi-utils";
 import { currentBuildHost, OMP_BUILD } from "../../src/cli/build-service";
 import { fixedNpmRegistry } from "../../src/cli/npm-registry";
-import { getLatestRelease, runUpdateCommand } from "../../src/cli/update-cli";
+import {
+	androidReinstallInstructions,
+	getLatestRelease,
+	isAndroidUpdateHost,
+	runUpdateCommand,
+} from "../../src/cli/update-cli";
 import { cfgUpdateChannel } from "../../src/modes/settings";
 import { AgentStorage } from "../../src/session/agent-storage";
 import { asGlobalFetch } from "../helpers/fetch-mock";
@@ -42,9 +47,15 @@ afterEach(() => {
 describe("runUpdateCommand version source", () => {
 	const dirs: string[] = [];
 	let settingsState: SettingsTestState | undefined;
+	const platformDescriptor = Object.getOwnPropertyDescriptor(process, "platform");
+	const platformOverride = process.env.OMP_PLATFORM;
 
 	// `runUpdateCommand` initializes the Settings singleton from project/agent dirs; keep the host config out.
 	beforeEach(async () => {
+		// `runUpdateCommand` refuses on the Android port; these cases exercise the
+		// desktop update path, so report a desktop host regardless of the runner.
+		if (platformDescriptor) Object.defineProperty(process, "platform", { ...platformDescriptor, value: "linux" });
+		delete process.env.OMP_PLATFORM;
 		settingsState = beginSettingsTest();
 		const scratch = await makeDir("omp-update-settings-");
 		setProjectDir(scratch);
@@ -52,6 +63,9 @@ describe("runUpdateCommand version source", () => {
 	});
 
 	afterEach(async () => {
+		if (platformDescriptor) Object.defineProperty(process, "platform", platformDescriptor);
+		if (platformOverride === undefined) delete process.env.OMP_PLATFORM;
+		else process.env.OMP_PLATFORM = platformOverride;
 		AgentStorage.close();
 		restoreSettingsTestState(settingsState);
 		await Promise.all(dirs.splice(0).map(dir => removeWithRetries(dir)));
@@ -273,5 +287,54 @@ describe("getLatestRelease configured registry", () => {
 		await expect(getLatestRelease({ channel: "canary", registries: feed })).rejects.toThrow(
 			"No canary release has been published",
 		);
+	});
+});
+describe("Termux/Android updates", () => {
+	const savedOverride = process.env.OMP_PLATFORM;
+
+	afterEach(() => {
+		vi.restoreAllMocks();
+		if (savedOverride === undefined) delete process.env.OMP_PLATFORM;
+		else process.env.OMP_PLATFORM = savedOverride;
+		process.exitCode = 0;
+	});
+
+	afterAll(() => {
+		if (savedOverride === undefined) delete process.env.OMP_PLATFORM;
+		else process.env.OMP_PLATFORM = savedOverride;
+	});
+
+	it("detects the Android host from the runtime platform or OMP_PLATFORM", () => {
+		expect(isAndroidUpdateHost("android", undefined)).toBe(true);
+		expect(isAndroidUpdateHost("linux", "android")).toBe(true);
+		expect(isAndroidUpdateHost("linux", undefined)).toBe(false);
+		expect(isAndroidUpdateHost("darwin", "linux")).toBe(false);
+	});
+
+	it("refuses both check and install without querying upstream release metadata", async () => {
+		const errors: string[] = [];
+		const logs: string[] = [];
+		const fetchStub = vi.spyOn(globalThis, "fetch");
+		vi.spyOn(console, "error").mockImplementation((...args: unknown[]) => {
+			errors.push(args.join(" "));
+		});
+		vi.spyOn(console, "log").mockImplementation((...args: unknown[]) => {
+			logs.push(args.join(" "));
+		});
+		process.env.OMP_PLATFORM = "android";
+
+		for (const check of [true, false]) {
+			errors.length = 0;
+			logs.length = 0;
+			process.exitCode = 0;
+
+			await runUpdateCommand({ force: false, check });
+
+			expect(fetchStub).not.toHaveBeenCalled();
+			expect(errors.join("\n")).toContain(androidReinstallInstructions());
+			expect(errors.join("\n")).toContain("| sh -s -- -ex");
+			expect(logs.join("\n")).toContain("Current version:");
+			expect(process.exitCode).toBe(1);
+		}
 	});
 });

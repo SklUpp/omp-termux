@@ -291,9 +291,10 @@ describe("task spawn routing", () => {
 		const { settle } = await setup({ "task.isolation.enabled": true, "task.isolation.apply": false });
 		const job = await settle("Sandboxed", { isolated: true });
 		const delivered = `${job.resultText ?? ""}${job.errorText ?? ""}`;
-		expect(delivered).toContain("Sandboxed ran isolated and cannot be resumed or messaged");
+		expect(delivered).toContain("Sandboxed ran isolated; its workspace is retained, so it stays resumable");
 		expect(delivered).toContain("history://Sandboxed");
-		for (const stale of ["is now idle", "message it via", "removed"]) expect(delivered).not.toContain(stale);
+		expect(delivered).toContain("message it via `write agent://Sandboxed` to continue there");
+		for (const stale of ["is now idle", "removed"]) expect(delivered).not.toContain(stale);
 		expect(job.status).toBe(retained ? "failed" : "completed");
 		if (retained) expect(delivered).toContain("Isolation workspace retained at /wt/sandboxed/m");
 	});

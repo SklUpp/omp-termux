@@ -75,6 +75,15 @@ describe("/copy slash command", () => {
 		expect(h.showStatus).toHaveBeenCalledWith("No link to copy.");
 	});
 
+	it("reports a rejected copy and still clears the submitted text", async () => {
+		const h = harness([text("```ts\nconst value = 1;\n```")]);
+		h.copied.mockRejectedValue(new Error("no clipboard channel"));
+		expect(await h.run("/copy code")).toBe(true);
+		expect(h.showWarning).toHaveBeenCalledWith("Copy failed: no clipboard channel");
+		expect(h.showStatus).not.toHaveBeenCalledWith("Copied code block to clipboard");
+		expect(h.composer.clearDraft).toHaveBeenCalledWith({ recall: false });
+	});
+
 	it("creates and copies the session's local:// directory with /copy local", async () => {
 		using tempDir = TempDir.createSync("pi-copy-local-");
 		const localRoot = path.join(tempDir.path(), "session", "local");

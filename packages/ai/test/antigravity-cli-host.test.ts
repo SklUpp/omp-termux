@@ -4,6 +4,8 @@ import * as os from "node:os";
 import * as path from "node:path";
 import {
 	AgyHost,
+	agyAcpArgs,
+	alignContextTokens,
 	type AgyConnection,
 	type AgyTransport,
 	type AgyTransportOptions,
@@ -43,6 +45,7 @@ class Harness {
 	readonly loadSessions: string[] = [];
 	readonly sessions: string[] = [];
 	readonly geminiDir = fs.mkdtempSync(path.join(os.tmpdir(), "agy-host-test-"));
+	usageUpdate: { used: number; size: number } | undefined;
 
 	schedule = (delayMs: number, callback: () => void): FakeTimer => {
 		const timer: FakeTimer = { delayMs, callback, cancelled: false, cancel: () => (timer.cancelled = true) };
@@ -68,6 +71,8 @@ class Harness {
 			closeSession: async () => ({}),
 			setSessionConfigOption: async () => ({ configOptions: [] }),
 			prompt: async (params: { sessionId: string }) => {
+				if (this.usageUpdate)
+					this.emitUsage(options, params.sessionId, this.usageUpdate.used, this.usageUpdate.size);
 				this.emitText(options, params.sessionId, "ok");
 				return { stopReason: "end_turn" };
 			},
@@ -83,6 +88,10 @@ class Harness {
 			sessionId,
 			update: { sessionUpdate: "agent_message_chunk", content: { type: "text", text } },
 		});
+	}
+
+	emitUsage(options: AgyTransportOptions, sessionId: string, used: number, size: number): void {
+		options.onUpdate({ sessionId, update: { sessionUpdate: "usage_update", used, size } });
 	}
 
 	writer(): StepWriter {
@@ -123,6 +132,33 @@ function readResult(writer: StepWriter, text: string): ToolResultMessage {
 	};
 }
 
+describe("alignContextTokens", () => {
+	it("scales ACP occupancy into omp's configured context window", () => {
+		expect(alignContextTokens(500_000, 1_000_000, 200_000)).toBe(100_000);
+		expect(alignContextTokens(2, 3, 100)).toBe(67);
+	});
+
+	it("keeps the raw count when either window is unusable", () => {
+		expect(alignContextTokens(408, 0, 200_000)).toBe(408);
+		expect(alignContextTokens(408, 1_000)).toBe(408);
+		expect(alignContextTokens(408, 1_000, 0)).toBe(408);
+		expect(alignContextTokens(1.5, 1_000, 200_000)).toBe(1.5);
+	});
+});
+
+it("launches agy without the bridge agent so Antigravity keeps its identity", () => {
+	const args = agyAcpArgs("/tmp/agy-gemini", 4317);
+	expect(args).toEqual([
+		"acp",
+		"--gemini-dir",
+		"/tmp/agy-gemini",
+		"--ide-mcp-port",
+		"4317",
+		"--dangerously-skip-permissions",
+	]);
+	expect(args).not.toContain("--agent");
+});
+
 it("rejects an oversized UTF-8 replay before starting a new conversation", async () => {
 	const harness = new Harness();
 	const host = new AgyHost(harness.geminiDir, {
@@ -135,6 +171,19 @@ it("rejects an oversized UTF-8 replay before starting a new conversation", async
 			/Antigravity CLI conversation replay.*byte limit.*prompt was not sent/,
 		);
 		expect(harness.sessions).toEqual([]);
+	} finally {
+		host.close();
+		fs.rmSync(harness.geminiDir, { recursive: true, force: true });
+	}
+});
+
+it("reports ACP occupancy scaled into the active model's window", async () => {
+	const harness = new Harness();
+	const host = new AgyHost(harness.geminiDir, { schedule: harness.schedule, startTransport: harness.startTransport });
+	try {
+		harness.usageUpdate = { used: 500_000, size: 1_000_000 };
+		const writer = await harness.step([user("hello")], host);
+		expect(writer.output.usage.contextTokens).toBe(100_000);
 	} finally {
 		host.close();
 		fs.rmSync(harness.geminiDir, { recursive: true, force: true });

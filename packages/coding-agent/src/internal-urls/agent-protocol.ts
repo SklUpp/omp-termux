@@ -32,6 +32,7 @@ import { executeSend, isSessionIrcEnabled, isSubagentToolSession } from "../irc/
 import { agentMesh } from "../irc/mesh";
 import { formatPeerAddress, type MeshPeer, type PeerAddress } from "../irc/mesh-protocol";
 import type { AgentKindModelChange, AgentModelChange, AgentSessionHandle } from "../session/agent-session-handle";
+import { isDeferredIntegrationSignal } from "../task/deferred-integration";
 import { discoverAgents, getAgent } from "../task/discovery";
 import {
 	cfgTaskAgentModelOverrides,
@@ -441,6 +442,13 @@ export class AgentProtocolHandler implements ProtocolHandler {
 		const progress = url.searchParams.has("progress");
 		if (progress && to === "all") throw new Error("agent://all broadcasts cannot be ?progress updates.");
 		if (!content.trim()) throw new Error("agent:// messages require non-empty content.");
+		// `/integrate` is a manager control, not chat: keep it out of the child's
+		// inbox and point the parent at the endpoint that performs the handoff.
+		if (to !== "all" && isDeferredIntegrationSignal(content)) {
+			throw new Error(
+				`${content.trim()} is an isolation-manager signal, not a message: call write with ${JSON.stringify({ path: `worktree://${to}`, content: content.trim() })}.`,
+			);
+		}
 		// A spawn waiting for a slot (or still opening its session) has a job but
 		// no live session yet: hold the message for its run to take on start. An
 		// agent run elsewhere never gets one; its bus receiver takes the message.

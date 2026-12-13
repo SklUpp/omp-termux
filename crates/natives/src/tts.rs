@@ -5,11 +5,14 @@
 //! directory the TypeScript downloader filled, then synthesizes one speakable
 //! segment per call on libuv's pool, so generation never blocks the JS thread.
 
+#[cfg(not(target_os = "android"))]
 use std::{collections::HashMap, sync::Arc};
 
 use napi::{Error, Result, Status, bindgen_prelude::Float32Array};
 use napi_derive::napi;
+#[cfg(not(target_os = "android"))]
 use parking_lot::Mutex;
+#[cfg(not(target_os = "android"))]
 use ptts::{
 	checkpoint::{Checkpoint, ResolveOptions},
 	comp::{GainConfig, LimiterConfig, ModuleConfig},
@@ -21,13 +24,18 @@ use crate::task::{self, Promise};
 
 /// Conditioner that stretches (positive) or compresses (negative) predicted
 /// durations; the checkpoint's only speaking-rate control.
+#[cfg(not(target_os = "android"))]
 const DURATION_DELTA: &str = "duration_delta";
 
 /// Make-up gain: Phonon peaks around -7 dBFS, well below the rest of the
 /// speech stack. The limiter keeps the boosted peaks off full scale.
+#[cfg(not(target_os = "android"))]
 const MAKEUP_GAIN_DB: f32 = 4.0;
+#[cfg(not(target_os = "android"))]
 const LIMITER_HEADROOM_DB: f32 = 1.0;
+#[cfg(not(target_os = "android"))]
 const LIMITER_LOOKAHEAD_MS: f32 = 5.0;
+#[cfg(not(target_os = "android"))]
 const LIMITER_RELEASE_MS: f32 = 50.0;
 
 /// Request options for [`PhononTts::synthesize`].
@@ -43,12 +51,14 @@ pub struct PhononSpeechOptions {
 
 /// A loaded model and the `duration_delta` its conditioners were last baked
 /// with. Rebaking clears the primed voice cache, so it only runs on change.
+#[cfg(not(target_os = "android"))]
 struct Model {
 	synth:          Synth,
 	duration_delta: f64,
 }
 
 /// One loaded Phonon checkpoint, English normalization, CPU inference.
+#[cfg(not(target_os = "android"))]
 #[napi]
 pub struct PhononTts {
 	model:       Arc<Mutex<Model>>,
@@ -56,10 +66,18 @@ pub struct PhononTts {
 	voices:      Vec<String>,
 }
 
+#[cfg(target_os = "android")]
+#[napi]
+pub struct PhononTts {
+	_private: (),
+}
+
+#[cfg(not(target_os = "android"))]
 fn tts_error(context: &str, error: impl std::fmt::Display) -> Error {
 	Error::new(Status::GenericFailure, format!("{context}: {error}"))
 }
 
+#[cfg(not(target_os = "android"))]
 fn load_model(model_dir: &str) -> Result<PhononTts> {
 	let checkpoint =
 		Checkpoint::resolve(model_dir, ResolveOptions { quant: Quant::Q80, weights: None })
@@ -87,6 +105,7 @@ fn load_model(model_dir: &str) -> Result<PhononTts> {
 	})
 }
 
+#[cfg(not(target_os = "android"))]
 #[napi]
 impl PhononTts {
 	/// Load the checkpoint in `modelDir`: `config.json`, `tokenizer.json`,
@@ -148,6 +167,45 @@ impl PhononTts {
 				.say_with(&text, &request)
 				.map_err(|error| tts_error("Phonon synthesis", error))?;
 			Ok(Float32Array::new(pcm))
+		})
+	}
+}
+
+#[cfg(target_os = "android")]
+#[napi]
+impl PhononTts {
+	/// Phonon TTS is unsupported on Android/Termux.
+	#[napi]
+	#[allow(clippy::use_self, reason = "napi return types must name the exported class")]
+	pub fn load(model_dir: String) -> Promise<PhononTts> {
+		task::blocking("tts.load", (), move |_| {
+			let _ = model_dir;
+			Err(Error::new(Status::GenericFailure, "Native PhononTts is unsupported on Android/Termux"))
+		})
+	}
+
+	/// PCM sample rate of every synthesized buffer, in Hz.
+	#[napi(getter)]
+	pub const fn sample_rate(&self) -> u32 {
+		0
+	}
+
+	/// Registered voice names, sorted.
+	#[napi(getter)]
+	pub const fn voices(&self) -> Vec<String> {
+		Vec::new()
+	}
+
+	/// Phonon TTS synthesis is unsupported on Android/Termux.
+	#[napi]
+	pub fn synthesize(
+		&self,
+		text: String,
+		options: Option<PhononSpeechOptions>,
+	) -> Promise<Float32Array> {
+		task::blocking("tts.synthesize", (), move |_| {
+			let _ = (text, options);
+			Err(Error::new(Status::GenericFailure, "Native PhononTts is unsupported on Android/Termux"))
 		})
 	}
 }
