@@ -1,8 +1,8 @@
 diff --git a/packages/coding-agent/src/cli/update-cli.ts b/packages/coding-agent/src/cli/update-cli.ts
-index 9a25f4a..8196c8e 100644
+index 1c16e04..3717a1c 100644
 --- a/packages/coding-agent/src/cli/update-cli.ts
 +++ b/packages/coding-agent/src/cli/update-cli.ts
-@@ -2284,6 +2284,54 @@ async function runManagedUpdate(
+@@ -2439,6 +2439,54 @@ async function runManagedUpdate(
  	return { kind: "installed", version: installed };
  }
  
@@ -57,7 +57,7 @@ index 9a25f4a..8196c8e 100644
  /**
   * Run the update command.
   *
-@@ -2296,6 +2344,10 @@ async function runManagedUpdate(
+@@ -2451,6 +2499,10 @@ async function runManagedUpdate(
   * fails, or when another update holds the install lock.
   */
  export async function runUpdateCommand(opts: UpdateOptions): Promise<UpdateOutcome> {
@@ -69,10 +69,10 @@ index 9a25f4a..8196c8e 100644
  	const manager = ompPath ? await managedInstallName(ompPath) : undefined;
  	if (manager) {
 diff --git a/packages/coding-agent/src/main.ts b/packages/coding-agent/src/main.ts
-index c057ca9..7c9484f 100644
+index 5d1f0df..5740da7 100644
 --- a/packages/coding-agent/src/main.ts
 +++ b/packages/coding-agent/src/main.ts
-@@ -299,6 +299,12 @@ async function checkForNewVersion(currentVersion: string): Promise<string | unde
+@@ -322,6 +322,12 @@ async function checkForNewVersion(currentVersion: string): Promise<string | unde
  	if (!cfgStartupCheckUpdate.get(settings) && !cfgUpdateAuto.get(settings)) {
  		return;
  	}
@@ -85,36 +85,11 @@ index c057ca9..7c9484f 100644
  	try {
  		// Checkouts update through git and a manager (Tern) updates its own omp.
  		if (isSourceCheckout() || (await managedInstallName(process.execPath))) return;
-diff --git a/packages/coding-agent/src/modes/controllers/command-controller.ts b/packages/coding-agent/src/modes/controllers/command-controller.ts
-index 4fc793a..99fb85b 100644
---- a/packages/coding-agent/src/modes/controllers/command-controller.ts
-+++ b/packages/coding-agent/src/modes/controllers/command-controller.ts
-@@ -503,12 +503,15 @@ export class CommandController {
- 				this.ctx.showError("Advisor has no history yet.");
- 				return;
- 			}
--			copyToClipboard(advisorHistory);
--			this.ctx.showStatus("Advisor history copied to clipboard");
--		} catch (error: unknown) {
--			this.ctx.showError(
--				`Failed to copy advisor history: ${error instanceof Error ? error.message : "Unknown error"}`,
-+			copyToClipboard(advisorHistory).then(
-+				() => this.ctx.showStatus("Advisor history copied to clipboard"),
-+				(error: unknown) =>
-+					this.ctx.showError(
-+						`Failed to copy advisor history: ${error instanceof Error ? error.message : "Unknown error"}`,
-+					),
- 			);
-+		} catch (error: unknown) {
-+			this.ctx.showError(error instanceof Error ? error.message : "Unknown error");
- 		}
- 	}
- 
 diff --git a/packages/coding-agent/src/modes/controllers/event-controller.ts b/packages/coding-agent/src/modes/controllers/event-controller.ts
-index 0046d59..2e2d4c9 100644
+index 337c1c0..0af2276 100644
 --- a/packages/coding-agent/src/modes/controllers/event-controller.ts
 +++ b/packages/coding-agent/src/modes/controllers/event-controller.ts
-@@ -51,6 +51,7 @@ import type { NotificationRule } from "../../session/transcript/ttsr-notificatio
+@@ -64,6 +64,7 @@ import {
  import { PROPOSE_COMMAND_NAME } from "../../tools/details/resolve";
  import type { TodoPhase } from "../../tools/details/todo";
  import { proposeDispatchDetails } from "../../tools/resolve";
@@ -122,38 +97,37 @@ index 0046d59..2e2d4c9 100644
  import { cfgSpeechEnabled, cfgSpeechMode } from "../../tts/settings";
  import { SpeechEnhancer } from "../../tts/speech-enhancer";
  import { vocalizer } from "../../tts/vocalizer";
-@@ -362,6 +363,7 @@ export class EventController {
- 	// mid-retry blip or the final settle — only the retry lifecycle events
- 	// (never deferred) can tell them apart.
+@@ -447,6 +448,7 @@ export class EventController {
+ 	// started over, and only the retry lifecycle events tell that apart from the
+ 	// final settle.
  	#retryPending = false;
 +	#wakeLockRelease?: () => void;
  	/** Next-message prediction offered as composer ghost text after a completed turn. */
  	readonly composerPrediction: ComposerPredictionController;
- 	#ircExpiryTimers = new Map<string, NodeJS.Timeout>();
-@@ -596,6 +598,9 @@ export class EventController {
- 		}
- 		this.#ircExpiryTimers.clear();
- 		this.#liveIrcCards.clear();
+ 	// Insertion order is the eviction order when a burst exceeds the live-region cap.
+@@ -716,6 +718,9 @@ export class EventController {
+ 		this.#unwatchMainRun?.();
+ 		this.#unwatchMainRun = undefined;
+ 		this.#clearIrcExpiry();
 +		this.#wakeLockRelease?.();
 +		this.#wakeLockRelease = undefined;
 +		void flushAndroidWakeLock().catch(() => {});
  	}
  
  	/** Forget the current turn's tool-call bookkeeping: timeline cards, streamed-call routing, and reply blocks. */
-@@ -1480,6 +1485,7 @@ export class EventController {
+@@ -1852,6 +1857,7 @@ export class EventController {
  	}
  
  	async #handleAgentStart(_event: Extract<AgentSessionEvent, { type: "agent_start" }>): Promise<void> {
 +		this.#wakeLockRelease ??= retainAndroidWakeLock();
  		// A loop started before the interrupt landed; that abort ends this loop
- 		// as a plain user interrupt.
- 		this.#stoppedWaiting = false;
-@@ -2694,23 +2700,30 @@ export class EventController {
- 			this.ctx.clearWorking("turn");
- 			return;
+ 		// as a plain user interrupt. Only main's run waits on outside work.
+ 		if (this.ctx.viewSession === this.ctx.session) this.#stoppedWaiting = false;
+@@ -3240,21 +3246,28 @@ export class EventController {
+ 			this.#heldMainStatus = undefined;
+ 			setRunStatus(this.#settledRunStatus(event, this.#retryPending));
  		}
 -		if (stoppedWaiting) {
--			if (!runActive) setRunStatus({ state: "idle" });
 -			await this.#finishAgentEnd(event, { interrupted: true });
 -			const running = this.ctx.session.getAsyncJobSnapshot()?.running.length ?? 0;
 -			if (running > 0) {
@@ -162,7 +136,6 @@ index 0046d59..2e2d4c9 100644
 -				);
 +		try {
 +			if (stoppedWaiting) {
-+				if (!runActive) setRunStatus({ state: "idle" });
 +				await this.#finishAgentEnd(event, { interrupted: true });
 +				const running = this.ctx.session.getAsyncJobSnapshot()?.running.length ?? 0;
 +				if (running > 0) {
@@ -171,7 +144,6 @@ index 0046d59..2e2d4c9 100644
 +					);
 +				}
 +			} else {
-+				if (!runActive) setRunStatus(this.#settledRunStatus(event));
 +				await this.#finishAgentEnd(event);
 +			}
 +			reportProgramResume();
@@ -184,7 +156,6 @@ index 0046d59..2e2d4c9 100644
 +				this.#wakeLockRelease = undefined;
  			}
 -		} else {
--			if (!runActive) setRunStatus(this.#settledRunStatus(event));
 -			await this.#finishAgentEnd(event);
  		}
 -		reportProgramResume();
@@ -194,7 +165,7 @@ index 0046d59..2e2d4c9 100644
  	}
  
  	/**
-@@ -3132,6 +3145,11 @@ export class EventController {
+@@ -3800,6 +3813,11 @@ export class EventController {
  			type: "error",
  			actions: "focus",
  		});
@@ -206,7 +177,7 @@ index 0046d59..2e2d4c9 100644
  	}
  
  	sendCompletionNotification(event: Extract<AgentSessionEvent, { type: "agent_end" }>): void {
-@@ -3157,5 +3175,8 @@ export class EventController {
+@@ -3825,5 +3843,8 @@ export class EventController {
  			type: "completion",
  			actions: "focus",
  		});
@@ -215,87 +186,6 @@ index 0046d59..2e2d4c9 100644
 +		void sendAndroidNotification("omp", "Complete").catch(() => {});
  	}
  }
-diff --git a/packages/coding-agent/src/modes/controllers/selector-controller.ts b/packages/coding-agent/src/modes/controllers/selector-controller.ts
-index 71dd375..90d34ff 100644
---- a/packages/coding-agent/src/modes/controllers/selector-controller.ts
-+++ b/packages/coding-agent/src/modes/controllers/selector-controller.ts
-@@ -1973,8 +1973,10 @@ export class SelectorController {
- 									this.ctx.showStatus("Nothing to copy in that item");
- 									return;
- 								}
--								void copyToClipboard(content);
--								this.ctx.showStatus(`Copied ${label} to clipboard`);
-+								copyToClipboard(content).then(
-+									() => this.ctx.showStatus(`Copied ${label} to clipboard`),
-+									() => this.ctx.showWarning("Failed to copy to clipboard"),
-+								);
- 							},
- 							onOpen: (href, label) => {
- 								done();
-diff --git a/packages/coding-agent/src/modes/controllers/todo-command-controller.ts b/packages/coding-agent/src/modes/controllers/todo-command-controller.ts
-index ff063dc..7c4e040 100644
---- a/packages/coding-agent/src/modes/controllers/todo-command-controller.ts
-+++ b/packages/coding-agent/src/modes/controllers/todo-command-controller.ts
-@@ -134,12 +134,10 @@ export class TodoCommandController {
- 			this.ctx.showWarning("No todos to copy.");
- 			return;
- 		}
--		try {
--			copyToClipboard(phasesToMarkdown(phases));
--			this.ctx.showStatus("Copied todos as Markdown to clipboard.");
--		} catch (error) {
--			this.ctx.showError(error instanceof Error ? error.message : String(error));
--		}
-+		copyToClipboard(phasesToMarkdown(phases)).then(
-+			() => this.ctx.showStatus("Copied todos as Markdown to clipboard."),
-+			(error: unknown) => this.ctx.showError(error instanceof Error ? error.message : String(error)),
-+		);
- 	}
- 
- 	#resolveTodoPath(rest: string): string {
-diff --git a/packages/coding-agent/src/slash-commands/builtin-collaboration.ts b/packages/coding-agent/src/slash-commands/builtin-collaboration.ts
-index 574c856..9a78aa9 100644
---- a/packages/coding-agent/src/slash-commands/builtin-collaboration.ts
-+++ b/packages/coding-agent/src/slash-commands/builtin-collaboration.ts
-@@ -509,6 +509,17 @@ export const BUILTIN_COLLABORATION_SLASH_COMMANDS: ReadonlyArray<SlashCommandSpe
- 		handleTui: async (command, runtime) => {
- 			const { ctx } = runtime;
- 			const arg = command.args.trim().toLowerCase();
-+			const copy = async (text: string): Promise<boolean> => {
-+				try {
-+					await copyToClipboard(text);
-+					return true;
-+				} catch (error) {
-+					// A rejected copy must not escape as an unhandled rejection and leave
-+					// the draft in the editor without feedback.
-+					runtime.ctx.showWarning(`Copy failed: ${errorMessage(error)}`);
-+					return false;
-+				}
-+			};
- 			if (!arg) {
- 				clearSubmittedText(runtime);
- 				await ctx.showCopySelector();
-@@ -518,12 +529,18 @@ export const BUILTIN_COLLABORATION_SLASH_COMMANDS: ReadonlyArray<SlashCommandSpe
- 				// Created first, so the copied path is one to cd into or drop files in.
- 				const localRoot = ctx.session.localRoot;
- 				await fs.mkdir(localRoot, { recursive: true });
--				await copyToClipboard(localRoot);
-+				if (!(await copy(localRoot))) {
-+					clearSubmittedText(runtime);
-+					return;
-+				}
- 				ctx.showStatus(`Copied ${shortenPath(localRoot)} to clipboard`);
- 			} else {
- 				const target = copyTarget(arg, ctx);
- 				if (typeof target === "object") {
--					await copyToClipboard(target.text);
-+					if (!(await copy(target.text))) {
-+						clearSubmittedText(runtime);
-+						return;
-+					}
- 					ctx.showStatus(target.status);
- 				} else ctx.showStatus(target ?? "Usage: /copy [code|cmd|link|local]");
- 			}
 diff --git a/packages/coding-agent/src/tools/ask.ts b/packages/coding-agent/src/tools/ask.ts
 index 299fd38..dbdb18c 100644
 --- a/packages/coding-agent/src/tools/ask.ts
@@ -509,7 +399,7 @@ index 299fd38..dbdb18c 100644
  	}
  }
 diff --git a/packages/coding-agent/src/tools/browser/launch.ts b/packages/coding-agent/src/tools/browser/launch.ts
-index c3a37ca..e25a150 100644
+index 141a570..38e3b18 100644
 --- a/packages/coding-agent/src/tools/browser/launch.ts
 +++ b/packages/coding-agent/src/tools/browser/launch.ts
 @@ -387,8 +387,11 @@ async function loadBrowsers(): Promise<typeof BrowsersNs> {
@@ -610,7 +500,7 @@ index c3a37ca..e25a150 100644
  		case "win32": {
  			const programFiles = process.env.ProgramFiles ?? "C:\\Program Files";
  			const programFilesX86 = process.env["ProgramFiles(x86)"] ?? "C:\\Program Files (x86)";
-diff --git b/packages/coding-agent/src/utils/android-helpers.ts b/packages/coding-agent/src/utils/android-helpers.ts
+diff --git a/packages/coding-agent/src/utils/android-helpers.ts b/packages/coding-agent/src/utils/android-helpers.ts
 new file mode 100644
 index 0000000..18428b8
 --- /dev/null
@@ -934,7 +824,7 @@ index a35a356..1182b96 100644
  	} finally {
  		releaseWrite?.();
  	}
-diff --git b/packages/coding-agent/test/android-helpers.test.ts b/packages/coding-agent/test/android-helpers.test.ts
+diff --git a/packages/coding-agent/test/android-helpers.test.ts b/packages/coding-agent/test/android-helpers.test.ts
 new file mode 100644
 index 0000000..c81775e
 --- /dev/null
@@ -1106,7 +996,7 @@ index 0000000..c81775e
 +	});
 +});
 diff --git a/packages/coding-agent/test/cli/update-cli.test.ts b/packages/coding-agent/test/cli/update-cli.test.ts
-index 29eeb61..3bd4a19 100644
+index b684c63..d4c47e6 100644
 --- a/packages/coding-agent/test/cli/update-cli.test.ts
 +++ b/packages/coding-agent/test/cli/update-cli.test.ts
 @@ -1,11 +1,16 @@
@@ -1128,7 +1018,7 @@ index 29eeb61..3bd4a19 100644
  import { cfgUpdateChannel } from "../../src/modes/settings";
  import { AgentStorage } from "../../src/session/agent-storage";
  import { asGlobalFetch } from "../helpers/fetch-mock";
-@@ -42,9 +47,15 @@ afterEach(() => {
+@@ -43,9 +48,15 @@ afterEach(() => {
  describe("runUpdateCommand version source", () => {
  	const dirs: string[] = [];
  	let settingsState: SettingsTestState | undefined;
@@ -1144,7 +1034,7 @@ index 29eeb61..3bd4a19 100644
  		settingsState = beginSettingsTest();
  		const scratch = await makeDir("omp-update-settings-");
  		setProjectDir(scratch);
-@@ -52,6 +63,9 @@ describe("runUpdateCommand version source", () => {
+@@ -53,6 +64,9 @@ describe("runUpdateCommand version source", () => {
  	});
  
  	afterEach(async () => {
@@ -1154,7 +1044,7 @@ index 29eeb61..3bd4a19 100644
  		AgentStorage.close();
  		restoreSettingsTestState(settingsState);
  		await Promise.all(dirs.splice(0).map(dir => removeWithRetries(dir)));
-@@ -275,3 +289,52 @@ describe("getLatestRelease configured registry", () => {
+@@ -306,3 +320,52 @@ describe("getLatestRelease configured registry", () => {
  		);
  	});
  });
@@ -1265,7 +1155,7 @@ index 98ca39a..a2dc6d1 100644
 +		error: error instanceof Error ? error.message : String(error),
 +	});
 +}
-diff --git b/packages/coding-agent/test/generator-android.test.ts b/packages/coding-agent/test/generator-android.test.ts
+diff --git a/packages/coding-agent/test/generator-android.test.ts b/packages/coding-agent/test/generator-android.test.ts
 new file mode 100644
 index 0000000..b27275e
 --- /dev/null
@@ -1481,10 +1371,10 @@ index 0000000..b27275e
 +	});
 +});
 diff --git a/packages/coding-agent/test/slash-commands/copy.test.ts b/packages/coding-agent/test/slash-commands/copy.test.ts
-index c204b24..8b4290b 100644
+index 7763b5f..da6241d 100644
 --- a/packages/coding-agent/test/slash-commands/copy.test.ts
 +++ b/packages/coding-agent/test/slash-commands/copy.test.ts
-@@ -75,6 +75,15 @@ describe("/copy slash command", () => {
+@@ -71,6 +71,15 @@ describe("/copy slash command", () => {
  		expect(h.showStatus).toHaveBeenCalledWith("No link to copy.");
  	});
  
@@ -1500,7 +1390,7 @@ index c204b24..8b4290b 100644
  	it("creates and copies the session's local:// directory with /copy local", async () => {
  		using tempDir = TempDir.createSync("pi-copy-local-");
  		const localRoot = path.join(tempDir.path(), "session", "local");
-diff --git b/packages/coding-agent/test/termux-notifications.test.ts b/packages/coding-agent/test/termux-notifications.test.ts
+diff --git a/packages/coding-agent/test/termux-notifications.test.ts b/packages/coding-agent/test/termux-notifications.test.ts
 new file mode 100644
 index 0000000..b56d3da
 --- /dev/null
@@ -2007,7 +1897,7 @@ index 0000000..b56d3da
 +		expect(calls).toEqual([["termux-notification-remove", statusId]]);
 +	});
 +});
-diff --git b/packages/coding-agent/test/tools/browser-android-chromium.test.ts b/packages/coding-agent/test/tools/browser-android-chromium.test.ts
+diff --git a/packages/coding-agent/test/tools/browser-android-chromium.test.ts b/packages/coding-agent/test/tools/browser-android-chromium.test.ts
 new file mode 100644
 index 0000000..7720ed1
 --- /dev/null

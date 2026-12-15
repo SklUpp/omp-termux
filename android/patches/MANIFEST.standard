@@ -1,4 +1,4 @@
-# Standard patch order: clean upstream -> 01..09 port slices
+# Standard patch order: clean upstream -> 01..05 port slices + agy ACP feature
 # Must not list 9x fork feature patches; extended queue is MANIFEST.
 # This manifest is validated by android/scripts/apply-patches.sh
 01-bionic-rust.patch
@@ -6,7 +6,4 @@
 03-termux-api.patch
 04-repo-root.patch
 05-android-motion.patch
-06-google-ai-ultra.patch
-07-agy-official-agent.patch
-08-agy-context-window.patch
-09-agy-system-prompt.patch
+07-agy-acp.patch
