@@ -24,7 +24,7 @@ index 0129e42..9b21717 100644
  			launch.geminiDir,
  			...(launch.args ?? []),
 diff --git a/packages/ai/src/providers/antigravity-cli/host.ts b/packages/ai/src/providers/antigravity-cli/host.ts
-index 427741d..7a915a0 100644
+index 427741d..2c83c8f 100644
 --- a/packages/ai/src/providers/antigravity-cli/host.ts
 +++ b/packages/ai/src/providers/antigravity-cli/host.ts
 @@ -4,7 +4,7 @@
@@ -36,17 +36,24 @@ index 427741d..7a915a0 100644
  import {
  	type ContentBlock,
  	type ClientSideConnection,
-@@ -31,9 +31,7 @@ import {
- 	quotaNotice,
- 	rateLimitError,
- 	spawnAgyAcp,
+@@ -25,15 +25,7 @@ import type {
+ } from "../../types";
+ import { normalizeSchemaForMCP, toolWireSchema } from "../../utils/schema";
+ import { type JsonSchemaValidationResult, validateJsonSchemaValue } from "../../utils/schema/json-schema-validator";
+-import {
+-	type AgyAcpProcess,
+-	FINAL_NOTICE,
+-	quotaNotice,
+-	rateLimitError,
+-	spawnAgyAcp,
 -	writeAgentDefinition,
- } from "./acp";
+-} from "./acp";
 -import agentDefinition from "./agent.md" with { type: "text" };
++import { type AgyAcpProcess, FINAL_NOTICE, quotaNotice, rateLimitError, spawnAgyAcp } from "./acp";
  import { resolveAgyBinary } from "./binary";
  import {
  	conversationStorePath,
-@@ -49,12 +47,13 @@ import {
+@@ -49,12 +41,13 @@ import {
  	ledgerEntries,
  	planTurn,
  	replayPrompt,
@@ -61,7 +68,7 @@ index 427741d..7a915a0 100644
  const STARTUP_TIMEOUT_MS = 60_000;
  const ANNOUNCEMENT_TIMEOUT_MS = 2_000;
  // Leave enough time to force-stop a process that never acknowledges cancellation.
-@@ -71,6 +70,19 @@ const NOTICE_MARK = /^[^\S\n]*(?:⚠\uFE0F?[^\S\n]*)?/;
+@@ -71,6 +64,19 @@ const NOTICE_MARK = /^[^\S\n]*(?:⚠\uFE0F?[^\S\n]*)?/;
  const NOTICE_HEAD = "API error (attempt ";
  const NOTICE_ATTEMPT = /^\d*$|^\d+\)(?::.*)?$/;
  
@@ -81,7 +88,7 @@ index 427741d..7a915a0 100644
  /** Per-step request settings. */
  export interface AgyStepOptions {
  	cwd?: string;
-@@ -141,8 +153,11 @@ interface AgyProcess extends AgyTransport {
+@@ -141,8 +147,11 @@ interface AgyProcess extends AgyTransport {
  
  interface Conversation {
  	id: string;
@@ -94,7 +101,7 @@ index 427741d..7a915a0 100644
  	/** omp model id the conversation was last configured for. */
  	model?: string;
  	/** `model` value last sent to agy; differs from `model` for effort-suffixed rosters. */
-@@ -203,6 +218,8 @@ export class AgyHost implements ProviderSessionState {
+@@ -203,6 +212,8 @@ export class AgyHost implements ProviderSessionState {
  	#loading: object | undefined;
  	#idleStop: AgyTimer | undefined;
  	#contextTokens = 0;
@@ -103,7 +110,7 @@ index 427741d..7a915a0 100644
  	/**
  	 * Token totals agy reported at the end of prompts that no step has published yet: a prompt
  	 * cancelled when its parked call detaches, or ended by a steering prompt, still bills its model calls.
-@@ -256,6 +273,7 @@ export class AgyHost implements ProviderSessionState {
+@@ -256,6 +267,7 @@ export class AgyHost implements ProviderSessionState {
  	/** Emit one assistant step, parking at a tool call or finishing at the ACP turn end. */
  	async step(model: Model, context: Context, options: AgyStepOptions, writer: StepWriter): Promise<void> {
  		if (this.#step) throw new Error("Antigravity CLI is already running a request for this session");
@@ -111,7 +118,7 @@ index 427741d..7a915a0 100644
  		this.#cancelIdleStop();
  		const step: ActiveStep = {
  			writer,
-@@ -280,7 +298,16 @@ export class AgyHost implements ProviderSessionState {
+@@ -280,7 +292,14 @@ export class AgyHost implements ProviderSessionState {
  			const tools = (context.tools ?? []).map(toMcpTool);
  			const toolsKey = stableStringifyJson(tools);
  			const system = (context.systemPrompt ?? []).join("\n\n");
@@ -123,22 +130,19 @@ index 427741d..7a915a0 100644
 +			const systemChanged =
 +				live !== undefined &&
 +				((live.systemKey !== undefined && live.systemKey !== systemKey) ||
-+					(live.systemKey === undefined &&
-+						live.pendingSystem !== undefined &&
-+						live.pendingSystem !== system));
++					(live.systemKey === undefined && live.pendingSystem !== undefined && live.pendingSystem !== system));
  			const agy = this.#process;
  			const processMoves = !agy || agy.toolsKey !== toolsKey || agy.cwd !== cwd;
  			const credentialChanged = agy?.credentialVersion !== options.credentialVersion;
-@@ -289,15 +316,16 @@ export class AgyHost implements ProviderSessionState {
+@@ -288,16 +307,14 @@ export class AgyHost implements ProviderSessionState {
+ 			const parkedTurnMoves =
  				this.#pending?.state !== "detached" &&
  				this.#pending !== undefined &&
- 				(processMoves ||
+-				(processMoves ||
 -					this.#conversation?.systemKey !== systemKey ||
 -					this.#conversation.model !== model.id ||
 -					this.#conversation.requestedEffort !== options.reasoning);
-+					systemChanged ||
-+					live?.model !== model.id ||
-+					live?.requestedEffort !== options.reasoning);
++				(processMoves || systemChanged || live?.model !== model.id || live?.requestedEffort !== options.reasoning);
  			if (
  				plan.kind === "resume" &&
  				(!this.#conversation || parkedTurnMoves || (plan.toolResult && !this.#pending))
@@ -149,7 +153,7 @@ index 427741d..7a915a0 100644
  			if (plan.kind !== "resume") await this.#setup(this.#abandonTurn());
  			if (!this.#process || processMoves || credentialChanged) {
  				// A credential-only restart can load the same native conversation once its prompt settles.
-@@ -309,25 +337,37 @@ export class AgyHost implements ProviderSessionState {
+@@ -309,25 +326,37 @@ export class AgyHost implements ProviderSessionState {
  				await this.#startProcess(tools, toolsKey, cwd, step, options.credentialVersion);
  			}
  			let loadId: string | undefined;
@@ -198,13 +202,14 @@ index 427741d..7a915a0 100644
  				} catch (error) {
  					if (step.controller.signal.aborted) throw error;
  					// A store can outlive an incompatible native CLI version. Do not reuse a partial load.
-@@ -340,18 +380,20 @@ export class AgyHost implements ProviderSessionState {
+@@ -339,19 +368,19 @@ export class AgyHost implements ProviderSessionState {
+ 			const replay = plan.kind === "resume" ? undefined : replayPrompt(plan.replay);
  			if (plan.kind === "fresh") {
  				await this.#setup(this.#unloadConversation());
- 				const created = await this.#setup(
+-				const created = await this.#setup(
 -					this.#requireProcess().connection.newSession({ cwd, mcpServers: [], _meta: systemMeta(system) }),
-+					this.#requireProcess().connection.newSession({ cwd, mcpServers: [] }),
- 				);
+-				);
++				const created = await this.#setup(this.#requireProcess().connection.newSession({ cwd, mcpServers: [] }));
  				conversationStorePath(this.#geminiDir, created.sessionId);
  				this.#ownedConversations.add(created.sessionId);
  				this.#conversation = {
@@ -221,7 +226,7 @@ index 427741d..7a915a0 100644
  				this.#unreportedUsage = undefined;
  			}
  			await this.#setup(this.#configure(model, options.reasoning));
-@@ -568,7 +610,13 @@ export class AgyHost implements ProviderSessionState {
+@@ -568,7 +597,13 @@ export class AgyHost implements ProviderSessionState {
  		}
  	}
  
@@ -236,7 +241,7 @@ index 427741d..7a915a0 100644
  		conversationStorePath(this.#geminiDir, id);
  		const agy = this.#requireProcess();
  		await this.#unloadConversation();
-@@ -580,18 +628,19 @@ export class AgyHost implements ProviderSessionState {
+@@ -580,18 +615,19 @@ export class AgyHost implements ProviderSessionState {
  				sessionId: id,
  				cwd,
  				mcpServers: [],
@@ -258,7 +263,7 @@ index 427741d..7a915a0 100644
  		} finally {
  			if (this.#loading === loading) this.#loading = undefined;
  		}
-@@ -603,6 +652,7 @@ export class AgyHost implements ProviderSessionState {
+@@ -603,6 +639,7 @@ export class AgyHost implements ProviderSessionState {
  		const connection = this.#requireProcess().connection;
  		const agyModel = agyModelValue(model, effort, conversation.agyModels);
  		if (conversation.agyModel !== agyModel) {
@@ -266,7 +271,7 @@ index 427741d..7a915a0 100644
  			const response = await connection.setSessionConfigOption({
  				sessionId: conversation.id,
  				configId: "model",
-@@ -627,9 +677,21 @@ export class AgyHost implements ProviderSessionState {
+@@ -627,9 +664,21 @@ export class AgyHost implements ProviderSessionState {
  		conversation.requestedEffort = effort;
  	}
  
@@ -288,7 +293,7 @@ index 427741d..7a915a0 100644
  		const turn: Turn = {
  			conversationId: conversation.id,
  			modelId,
-@@ -656,9 +718,11 @@ export class AgyHost implements ProviderSessionState {
+@@ -656,9 +705,11 @@ export class AgyHost implements ProviderSessionState {
  			.catch(error => this.#fail(error));
  		try {
  			void this.#requireProcess()
@@ -301,7 +306,7 @@ index 427741d..7a915a0 100644
  			turn.response.reject(error);
  		}
  	}
-@@ -800,10 +864,15 @@ export class AgyHost implements ProviderSessionState {
+@@ -800,10 +851,15 @@ export class AgyHost implements ProviderSessionState {
  		this.#pending = pending;
  		this.#releaseHeld(step.writer);
  		step.writer.toolCall(pending.call);
@@ -319,7 +324,7 @@ index 427741d..7a915a0 100644
  		this.#ledger = { entries: ledgerEntries(transcript), pendingToolCallId: pending.call.id };
  		step.done.resolve();
  		// Its hold limit passed while queued; omp still runs it and agy receives the result in a new turn.
-@@ -839,9 +908,14 @@ export class AgyHost implements ProviderSessionState {
+@@ -839,9 +895,14 @@ export class AgyHost implements ProviderSessionState {
  	}
  
  	#onUpdate(notification: SessionNotification): void {
@@ -336,7 +341,7 @@ index 427741d..7a915a0 100644
  		const writer = this.#step?.aborted ? undefined : this.#step?.writer;
  		switch (update.sessionUpdate) {
  			case "agent_message_chunk":
-@@ -854,9 +928,6 @@ export class AgyHost implements ProviderSessionState {
+@@ -854,9 +915,6 @@ export class AgyHost implements ProviderSessionState {
  				);
  				return;
  			}
@@ -346,7 +351,7 @@ index 427741d..7a915a0 100644
  			case "tool_call": {
  				const name = MCP_TOOL_NAME.exec(update.title)?.[1];
  				if (!name) return;
-@@ -932,7 +1003,7 @@ export class AgyHost implements ProviderSessionState {
+@@ -932,7 +990,7 @@ export class AgyHost implements ProviderSessionState {
  			this.#fail(new Error("Antigravity CLI ended the request without a usable response"));
  			return;
  		}
@@ -355,7 +360,7 @@ index 427741d..7a915a0 100644
  		const transcript = [...step.messages, writer.output];
  		const digest = transcriptDigest(transcript);
  		let checkpoint: AntigravityCliCheckpoint | undefined;
-@@ -948,6 +1019,7 @@ export class AgyHost implements ProviderSessionState {
+@@ -948,6 +1006,7 @@ export class AgyHost implements ProviderSessionState {
  			conversationId: turn.conversationId,
  			digest,
  			checkpoint,
@@ -363,7 +368,7 @@ index 427741d..7a915a0 100644
  		});
  		this.#ledger = { entries: ledgerEntries(transcript) };
  		step.done.resolve();
-@@ -991,14 +1063,12 @@ async function startTransport(options: AgyTransportOptions): Promise<AgyTranspor
+@@ -991,14 +1050,12 @@ async function startTransport(options: AgyTransportOptions): Promise<AgyTranspor
  	const binary = await resolveAgyBinary();
  	options.signal.throwIfAborted();
  	if (!$which("nc")) throw new Error("Antigravity CLI needs nc (netcat) on PATH for its tool bridge");
@@ -378,7 +383,7 @@ index 427741d..7a915a0 100644
  			geminiDir: options.geminiDir,
  			cwd: options.cwd,
  			args: ["--ide-mcp-port", String(bridge.port)],
-@@ -1019,8 +1089,13 @@ async function startTransport(options: AgyTransportOptions): Promise<AgyTranspor
+@@ -1019,8 +1076,13 @@ async function startTransport(options: AgyTransportOptions): Promise<AgyTranspor
  	};
  }
  
