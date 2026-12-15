@@ -1548,6 +1548,11 @@ export interface AntigravityCliPayload {
 	digest: string;
 	/** Present on the step that ended agy's turn. */
 	checkpoint?: AntigravityCliCheckpoint;
+	/**
+	 * Digest of the composed system prompt the conversation was driven with,
+	 * so a restore can tell whether the fork already carries its reminder.
+	 */
+	systemKey?: string;
 }
 
 export type ProviderPayload =

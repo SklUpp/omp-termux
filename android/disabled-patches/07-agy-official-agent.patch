@@ -1,0 +1,138 @@
+diff --git a/packages/ai/CHANGELOG.md b/packages/ai/CHANGELOG.md
+index 77320cf1e6..b813bca9a6 100644
+--- a/packages/ai/CHANGELOG.md
++++ b/packages/ai/CHANGELOG.md
+@@ -16,6 +16,7 @@
+ 
+ ### Fixed
+ 
++- Antigravity CLI now launches agy's stock agent instead of the bridge agent that excluded Antigravity's identity, so ACP requests keep the vendor identity while omp supplies project context and MCP tools
+ - Kiro responses record the credits they billed, and mark token counts unknown instead of 0 when the runtime reports none ([#22200](https://github.com/can1357/oh-my-pi/issues/22200))
+ - Fixed Antigravity CLI turns recording $0 cost instead of the equivalent pay-as-you-go cost at the model's list prices ([#22222](https://github.com/can1357/oh-my-pi/issues/22222)).
+ - Fixed `omp -p` with an Anthropic model exiting 1 with an uncaught `TimeoutError` about 10 seconds after start, and the Anthropic connection prewarm not leaving a reusable connection behind ([#22218](https://github.com/can1357/oh-my-pi/issues/22218))
+diff --git a/packages/ai/src/providers/antigravity-cli/agent.md b/packages/ai/src/providers/antigravity-cli/agent.md
+deleted file mode 100644
+index 846dcc95a7..0000000000
+--- a/packages/ai/src/providers/antigravity-cli/agent.md
++++ /dev/null
+@@ -1,9 +0,0 @@
+----
+-name: bridge
+-description: Host-provided system prompt and tools.
+-mainAgent: true
+-subagent: false
+-tools: []
+-inheritCustomizations: false
+-excludeDefaultComponents: true
+----
+diff --git a/packages/ai/src/providers/antigravity-cli/host.ts b/packages/ai/src/providers/antigravity-cli/host.ts
+index da06a419bd..58d0ea29b2 100644
+--- a/packages/ai/src/providers/antigravity-cli/host.ts
++++ b/packages/ai/src/providers/antigravity-cli/host.ts
+@@ -27,7 +27,6 @@ import type {
+ } from "../../types";
+ import { normalizeSchemaForMCP, toolWireSchema } from "../../utils/schema";
+ import { type JsonSchemaValidationResult, validateJsonSchemaValue } from "../../utils/schema/json-schema-validator";
+-import agentDefinition from "./agent.md" with { type: "text" };
+ import { resolveAgyBinary } from "./binary";
+ import {
+ 	conversationStorePath,
+@@ -49,7 +48,6 @@ import {
+ } from "./reconcile";
+ import type { StepWriter } from "./step-writer";
+ 
+-const AGENT_NAME = "bridge";
+ const STARTUP_TIMEOUT_MS = 60_000;
+ const ANNOUNCEMENT_TIMEOUT_MS = 2_000;
+ // Leave enough time to force-stop a process that never acknowledges cancellation.
+@@ -935,31 +933,16 @@ async function startTransport(options: AgyTransportOptions): Promise<AgyTranspor
+ 	const binary = await resolveAgyBinary();
+ 	options.signal.throwIfAborted();
+ 	if (!$which("nc")) throw new Error("Antigravity CLI needs nc (netcat) on PATH for its tool bridge");
+-	await writeAgentDefinition(options.geminiDir);
+-	options.signal.throwIfAborted();
+ 	let closeProcess: (() => void) | undefined;
+ 	const bridge = new McpBridge(options.tools, options.onCall, () => closeProcess?.());
+ 	try {
+-		const child = Bun.spawn(
+-			[
+-				binary,
+-				"acp",
+-				"--agent",
+-				AGENT_NAME,
+-				"--gemini-dir",
+-				options.geminiDir,
+-				"--ide-mcp-port",
+-				String(bridge.port),
+-				"--dangerously-skip-permissions",
+-			],
+-			{
+-				cwd: options.cwd,
+-				stdin: "pipe",
+-				stdout: "pipe",
+-				stderr: "ignore",
+-				env: { ...Bun.env, ...agyCredentialEnv(), AGY_CLI_DISABLE_AUTO_UPDATE: "1" },
+-			},
+-		);
++		const child = Bun.spawn([binary, ...agyAcpArgs(options.geminiDir, bridge.port)], {
++			cwd: options.cwd,
++			stdin: "pipe",
++			stdout: "pipe",
++			stderr: "ignore",
++			env: { ...Bun.env, ...agyCredentialEnv(), AGY_CLI_DISABLE_AUTO_UPDATE: "1" },
++		});
+ 		let closed = false;
+ 		const close = () => {
+ 			if (closed) return;
+@@ -996,10 +979,15 @@ async function startTransport(options: AgyTransportOptions): Promise<AgyTranspor
+ 	}
+ }
+ 
+-async function writeAgentDefinition(geminiDir: string): Promise<void> {
+-	const file = Bun.file(path.join(geminiDir, "config", "agents", `${AGENT_NAME}.md`));
+-	if ((await file.exists()) && (await file.text()) === agentDefinition) return;
+-	await Bun.write(file, agentDefinition);
++/**
++ * Launch agy's own agent. The previous `--agent bridge` definition set
++ * `excludeDefaultComponents: true`, which removed agy's identity; appending
++ * omp's prompt then made omp the agent. Keeping the stock agent leaves
++ * Antigravity's identity authoritative while `_meta` still carries omp's
++ * project context and the MCP tool bridge.
++ */
++export function agyAcpArgs(geminiDir: string, ideMcpPort: number): string[] {
++	return ["acp", "--gemini-dir", geminiDir, "--ide-mcp-port", String(ideMcpPort), "--dangerously-skip-permissions"];
+ }
+ 
+ function systemMeta(system: string): Record<string, unknown> {
+diff --git a/packages/ai/test/antigravity-cli-host.test.ts b/packages/ai/test/antigravity-cli-host.test.ts
+index 990550f631..a0381a524b 100644
+--- a/packages/ai/test/antigravity-cli-host.test.ts
++++ b/packages/ai/test/antigravity-cli-host.test.ts
+@@ -4,6 +4,7 @@ import * as os from "node:os";
+ import * as path from "node:path";
+ import {
+ 	AgyHost,
++	agyAcpArgs,
+ 	type AgyConnection,
+ 	type AgyTransport,
+ 	type AgyTransportOptions,
+@@ -123,6 +124,19 @@ function readResult(writer: StepWriter, text: string): ToolResultMessage {
+ 	};
+ }
+ 
++it("launches agy without the bridge agent so Antigravity keeps its identity", () => {
++	const args = agyAcpArgs("/tmp/agy-gemini", 4317);
++	expect(args).toEqual([
++		"acp",
++		"--gemini-dir",
++		"/tmp/agy-gemini",
++		"--ide-mcp-port",
++		"4317",
++		"--dangerously-skip-permissions",
++	]);
++	expect(args).not.toContain("--agent");
++});
++
+ it("rejects an oversized UTF-8 replay before starting a new conversation", async () => {
+ 	const harness = new Harness();
+ 	const host = new AgyHost(harness.geminiDir, {
