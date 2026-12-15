@@ -1,5 +1,6 @@
-import { describe, expect, it, vi } from "bun:test";
+import { afterEach, describe, expect, it, vi } from "bun:test";
 import {
+	copyToClipboard,
 	isClipboardTerminalLocal,
 	readImageFromClipboard,
 	readMacFileUrlsFromClipboard,
@@ -17,6 +18,21 @@ function on(platform: NodeJS.Platform, env: Record<string, string> = {}): void {
 	setPlatform(platform);
 	Object.assign(process.env, env);
 }
+
+const stdoutIsTTY = Object.getOwnPropertyDescriptor(process.stdout, "isTTY");
+
+function setStdoutIsTTY(value: boolean): void {
+	Object.defineProperty(process.stdout, "isTTY", { value, configurable: true });
+}
+
+function restoreStdoutIsTTY(): void {
+	if (stdoutIsTTY) Object.defineProperty(process.stdout, "isTTY", stdoutIsTTY);
+	else delete (process.stdout as { isTTY?: boolean }).isTTY;
+}
+
+afterEach(() => {
+	restoreStdoutIsTTY();
+});
 
 /** Children answering in order with `outputs` and `exitCodes`. */
 const sequence = (outputs: SpawnOutput[], exitCodes: number[] = []) =>
@@ -111,6 +127,89 @@ describe("readImageFromClipboard", () => {
 			expect(nativeSpy).not.toHaveBeenCalled();
 		},
 	);
+});
+
+describe("Termux clipboard", () => {
+	it("copies through termux-clipboard-set with the text on stdin and skips the native bridge", async () => {
+		on("android", { TERMUX_VERSION: "0.118" });
+		setStdoutIsTTY(false);
+
+		const spawn = sequence([""]);
+		const nativeSpy = vi.spyOn(native, "copyToClipboard").mockImplementation(async () => {});
+
+		await copyToClipboard("hello");
+
+		expect(spawn.cmds()).toEqual([["termux-clipboard-set"]]);
+		expect(spawn.calls[0]?.stdin).toBe("hello");
+		expect(nativeSpy).not.toHaveBeenCalled();
+	});
+
+	it("rejects when termux-api is missing and no TTY received OSC 52", async () => {
+		on("android", { TERMUX_VERSION: "0.118" });
+		setStdoutIsTTY(false);
+		vi.spyOn(Bun, "spawn").mockImplementation(() => {
+			throw new Error("ENOENT: termux-clipboard-set not found");
+		});
+		const nativeSpy = vi.spyOn(native, "copyToClipboard").mockImplementation(() => {
+			throw new Error("Native arboard clipboard is unsupported on Android/Termux");
+		});
+
+		await expect(copyToClipboard("hello")).rejects.toThrow(/unsupported on Android\/Termux/);
+		expect(nativeSpy).toHaveBeenCalledTimes(1);
+	});
+
+	it("rejects when the OSC 52 write is swallowed and no other channel works", async () => {
+		on("android", { TERMUX_VERSION: "0.118" });
+		setStdoutIsTTY(true);
+
+		vi.spyOn(Bun, "spawn").mockImplementation(() => {
+			throw new Error("ENOENT: termux-clipboard-set not found");
+		});
+		vi.spyOn(native, "copyToClipboard").mockImplementation(() => {
+			throw new Error("arboard unavailable");
+		});
+		vi.spyOn(process.stdout, "write").mockImplementation(() => {
+			throw new Error("EPIPE");
+		});
+
+		await expect(copyToClipboard("hello")).rejects.toThrow(/arboard unavailable/);
+	});
+
+	it("resolves after emitting OSC 52 even when the Termux and native backends fail", async () => {
+		on("android", { TERMUX_VERSION: "0.118" });
+		setStdoutIsTTY(true);
+
+		vi.spyOn(Bun, "spawn").mockImplementation(() => {
+			throw new Error("ENOENT: termux-clipboard-set not found");
+		});
+		vi.spyOn(native, "copyToClipboard").mockImplementation(() => {
+			throw new Error("arboard unavailable");
+		});
+		const writeSpy = vi.spyOn(process.stdout, "write").mockReturnValue(true);
+
+		await copyToClipboard("hello");
+
+		const osc52 = `\x1b]52;c;${Buffer.from("hello").toString("base64")}\x07`;
+		expect(writeSpy.mock.calls.some(([chunk]) => String(chunk) === osc52)).toBe(true);
+	});
+
+	it("reads text through termux-clipboard-get", async () => {
+		on("android", { TERMUX_VERSION: "0.118" });
+
+		const spawn = sequence(["hello\n"]);
+
+		expect(await readTextFromClipboard()).toBe("hello\n");
+		expect(spawn.cmds()).toEqual([["termux-clipboard-get"]]);
+	});
+
+	it("returns an empty string and warns when the Termux read fails", async () => {
+		on("android", { TERMUX_VERSION: "0.118" });
+
+		const spawn = sequence([""], [1]);
+
+		expect(await readTextFromClipboard()).toBe("");
+		expect(spawn.cmds()).toEqual([["termux-clipboard-get"]]);
+	});
 });
 
 describe("readMacFileUrlsFromClipboard", () => {
