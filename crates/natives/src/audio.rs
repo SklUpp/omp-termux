@@ -4,32 +4,46 @@
 //! lives in `omp_voice::audio`; these classes adapt its mono `f32` contract to
 //! TypeScript callbacks and `Float32Array` buffers.
 
+#[cfg(not(target_os = "android"))]
 use std::sync::{Arc, LazyLock, mpsc};
 
 use napi::{
-	Env, Error,
-	bindgen_prelude::{Float32Array, PromiseRaw, Result},
+	Error,
+	bindgen_prelude::{Float32Array, Result},
 	threadsafe_function::{ThreadsafeFunction, ThreadsafeFunctionCallMode, UnknownReturnValue},
 };
+#[cfg(not(target_os = "android"))]
+use napi::{
+	Env,
+	bindgen_prelude::PromiseRaw,
+};
 use napi_derive::napi;
+#[cfg(not(target_os = "android"))]
 use omp_voice::{
 	audio::{CaptureOptions, CaptureStream, PlaybackState, PlaybackStream},
 	device,
 };
+#[cfg(not(target_os = "android"))]
 use parking_lot::Mutex;
+#[cfg(not(target_os = "android"))]
 use tokio::sync::oneshot;
+#[cfg(not(target_os = "android"))]
 use tokio_util::sync::CancellationToken;
 
+#[cfg(not(target_os = "android"))]
 use crate::task::{self, AbortReason};
 
 type CaptureCallback = ThreadsafeFunction<Float32Array, UnknownReturnValue>;
 
+#[cfg(not(target_os = "android"))]
 /// The JS audio callback, shared with the capture closure so that cancelling
 /// an open releases it while the OS still holds the device start.
 type CallbackSlot = Arc<Mutex<Option<CaptureCallback>>>;
 
+#[cfg(not(target_os = "android"))]
 type OpenResult = std::result::Result<CaptureStream, String>;
 
+#[cfg(not(target_os = "android"))]
 struct OpenRequest {
 	sample_rate: u32,
 	options:     CaptureOptions,
@@ -38,6 +52,7 @@ struct OpenRequest {
 	done:        oneshot::Sender<OpenResult>,
 }
 
+#[cfg(not(target_os = "android"))]
 /// One thread opens every microphone in turn. The OS can hold a capture start
 /// indefinitely (macOS does while a microphone permission prompt is
 /// unanswered); such an open holds this thread alone, and later opens queue
@@ -57,6 +72,7 @@ static OPENER: LazyLock<std::result::Result<mpsc::Sender<OpenRequest>, String>> 
 			.map_err(|error| format!("Failed to start the microphone opener: {error}"))
 	});
 
+#[cfg(not(target_os = "android"))]
 fn open_requested(request: OpenRequest) {
 	let OpenRequest { sample_rate, options, callback, cancelled, done } = request;
 	if cancelled.is_cancelled() {
@@ -95,6 +111,7 @@ pub struct AudioDevice {
 	pub is_default: bool,
 }
 
+#[cfg(not(target_os = "android"))]
 impl From<device::AudioDevice> for AudioDevice {
 	fn from(device: device::AudioDevice) -> Self {
 		Self { id: device.id, name: device.name, is_default: device.is_default }
@@ -114,15 +131,22 @@ pub struct AudioDevices {
 /// `AudioCapture.open`'s `deviceId` and `LiveWebRtcPeer`'s `outputDeviceId`.
 #[napi]
 pub fn list_audio_devices() -> Result<AudioDevices> {
-	let list = |devices: omp_voice::VoiceResult<Vec<device::AudioDevice>>| {
-		devices
-			.map(|devices| devices.into_iter().map(AudioDevice::from).collect())
-			.map_err(Error::from_reason)
-	};
-	Ok(AudioDevices {
-		inputs:  list(device::list_inputs())?,
-		outputs: list(device::list_outputs())?,
-	})
+	#[cfg(target_os = "android")]
+	{
+		Ok(AudioDevices { inputs: Vec::new(), outputs: Vec::new() })
+	}
+	#[cfg(not(target_os = "android"))]
+	{
+		let list = |devices: omp_voice::VoiceResult<Vec<device::AudioDevice>>| {
+			devices
+				.map(|devices| devices.into_iter().map(AudioDevice::from).collect())
+				.map_err(Error::from_reason)
+		};
+		Ok(AudioDevices {
+			inputs:  list(device::list_inputs())?,
+			outputs: list(device::list_outputs())?,
+		})
+	}
 }
 
 /// Options for `AudioCapture.open`.
@@ -134,11 +158,19 @@ pub struct AudioCaptureOptions {
 }
 
 /// Microphone capture converted to mono `f32` at the requested sample rate.
+#[cfg(not(target_os = "android"))]
 #[napi]
 pub struct AudioCapture {
 	stream: Mutex<Option<CaptureStream>>,
 }
 
+#[cfg(target_os = "android")]
+#[napi]
+pub struct AudioCapture {
+	_private: (),
+}
+
+#[cfg(not(target_os = "android"))]
 #[napi]
 impl AudioCapture {
 	/// Start opening a microphone (`options.deviceId`, else the system
@@ -186,6 +218,7 @@ impl AudioCapture {
 	}
 }
 
+#[cfg(not(target_os = "android"))]
 /// A microphone open in progress, from [`AudioCapture::open`].
 #[napi]
 pub struct AudioCaptureOpening {
@@ -194,6 +227,14 @@ pub struct AudioCaptureOpening {
 	opened:    Mutex<Option<oneshot::Receiver<OpenResult>>>,
 }
 
+#[cfg(target_os = "android")]
+/// A microphone open in progress, from [`AudioCapture::open`].
+#[napi]
+pub struct AudioCaptureOpening {
+	_private: (),
+}
+
+#[cfg(not(target_os = "android"))]
 #[napi]
 impl AudioCaptureOpening {
 	/// Wait for the microphone. Rejects with an `AbortError` once `cancel()`
@@ -243,13 +284,58 @@ impl AudioCaptureOpening {
 	}
 }
 
+#[cfg(target_os = "android")]
+#[napi]
+impl AudioCapture {
+	/// Open a microphone. Unsupported on Android/Termux until a native audio
+	/// backend ships for it.
+	#[napi]
+	pub fn open(
+		sample_rate: u32,
+		#[napi(ts_arg_type = "(error: Error | null, samples: Float32Array) => void")]
+		on_audio: CaptureCallback,
+		options: Option<AudioCaptureOptions>,
+	) -> Result<AudioCaptureOpening> {
+		let _ = (sample_rate, on_audio, options);
+		Err(Error::from_reason("Native AudioCapture is unsupported on Android/Termux"))
+	}
+
+	/// Stop capture immediately and release the microphone.
+	#[napi]
+	pub fn stop(&self) -> Result<()> {
+		Ok(())
+	}
+}
+
+#[cfg(target_os = "android")]
+#[napi]
+impl AudioCaptureOpening {
+	/// Wait for the microphone; Android/Termux capture is not available.
+	#[napi]
+	pub async fn wait(&self) -> Result<AudioCapture> {
+		Err(Error::from_reason("Native AudioCapture is unsupported on Android/Termux"))
+	}
+
+	/// Stop waiting and release the audio callback. Idempotent.
+	#[napi]
+	pub fn cancel(&self) {}
+}
+
 /// Gapless mono `f32` playback through the default speaker.
+#[cfg(not(target_os = "android"))]
 #[napi]
 pub struct AudioPlayback {
 	stream: Mutex<Option<PlaybackStream>>,
 	state:  Arc<PlaybackState>,
 }
 
+#[cfg(target_os = "android")]
+#[napi]
+pub struct AudioPlayback {
+	_private: (),
+}
+
+#[cfg(not(target_os = "android"))]
 #[napi]
 impl AudioPlayback {
 	/// Open the default speaker at the requested logical sample rate.
@@ -275,7 +361,8 @@ impl AudioPlayback {
 			.map_err(napi::Error::from_reason)
 	}
 
-	/// Scale audio at render time so gain changes affect already queued samples.
+	/// Scale audio at render time so gain changes affect already queued
+	/// samples.
 	#[napi]
 	pub fn set_gain(&self, gain: f64) -> Result<()> {
 		let stream = self.stream.lock();
@@ -313,6 +400,45 @@ impl AudioPlayback {
 		if let Some(mut stream) = stream {
 			stream.stop().map_err(napi::Error::from_reason)?;
 		}
+		Ok(())
+	}
+}
+
+#[cfg(target_os = "android")]
+#[napi]
+impl AudioPlayback {
+	/// Open the default speaker at the requested logical sample rate.
+	#[napi(constructor)]
+	pub fn new(sample_rate: u32) -> Result<Self> {
+		let _ = sample_rate;
+		Err(napi::Error::from_reason("Native AudioPlayback is unsupported on Android/Termux"))
+	}
+
+	/// Queue mono floating-point PCM in playback order.
+	#[napi]
+	pub fn write(&self, samples: Float32Array) -> Result<()> {
+		let _ = samples;
+		Err(napi::Error::from_reason("Native AudioPlayback is unsupported on Android/Termux"))
+	}
+
+	/// Scale audio at render time so gain changes affect already queued
+	/// samples.
+	#[napi]
+	pub fn set_gain(&self, gain: f64) -> Result<()> {
+		let _ = gain;
+		Err(napi::Error::from_reason("Native AudioPlayback is unsupported on Android/Termux"))
+	}
+
+	/// Close input, wait until queued samples reach the speaker, then release
+	/// it.
+	#[napi]
+	pub async fn end(&self) -> Result<()> {
+		Ok(())
+	}
+
+	/// Stop immediately and discard all queued samples.
+	#[napi]
+	pub fn stop(&self) -> Result<()> {
 		Ok(())
 	}
 }

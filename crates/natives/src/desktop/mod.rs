@@ -2785,6 +2785,7 @@ struct Lifecycle {
 }
 struct SessionCore {
 	viewer_grant:      Arc<viewer::ViewerGrant>,
+	#[cfg(not(target_os = "android"))]
 	system_audio:      omp_voice::loopback::Recorder,
 	selector:          DisplaySelector,
 	lifecycle:         Mutex<Lifecycle>,
@@ -2815,6 +2816,7 @@ impl SessionCore {
 	) -> Arc<Self> {
 		Arc::new(Self {
 			viewer_grant: Arc::default(),
+			#[cfg(not(target_os = "android"))]
 			system_audio: Default::default(),
 			selector,
 			lifecycle: Mutex::new(Lifecycle {

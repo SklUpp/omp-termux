@@ -100,6 +100,8 @@ export interface TaskItem {
 	isolated?: boolean;
 	/** Delivery of this background spawn's result; overrides the call's {@link TaskParams.wake}. */
 	wake?: "each" | "all";
+	/** Repository to isolate: defaults to the current cwd's. Meaningless without `isolated`. */
+	repoRoot?: string;
 }
 
 /**
@@ -140,6 +142,8 @@ export interface TaskParams {
 	 * briefly for the others and delivers them in batches. Per-item `wake` overrides it.
 	 */
 	wake?: "each" | "all";
+	/** Repository to isolate: defaults to the current cwd's. Meaningless without `isolated`. */
+	repoRoot?: string;
 }
 
 /**
