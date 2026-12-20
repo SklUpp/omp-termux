@@ -1,8 +1,8 @@
 diff --git a/packages/coding-agent/src/modes/settings.ts b/packages/coding-agent/src/modes/settings.ts
-index 5b1c629..1963919 100644
+index 61650b9..35faa39 100644
 --- a/packages/coding-agent/src/modes/settings.ts
 +++ b/packages/coding-agent/src/modes/settings.ts
-@@ -858,7 +858,11 @@ export const cfgTuiMotion = register({
+@@ -929,7 +929,11 @@ export const cfgTuiMotion = register({
  	id: "tui.motion",
  	type: "enum",
  	values: MOTION_MODES,

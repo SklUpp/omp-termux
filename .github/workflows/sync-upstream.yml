@@ -24,9 +24,11 @@ jobs:
         with:
           fetch-depth: 0
       - name: Record upstream tip
+        id: sync
         shell: bash
         run: |
           set -euo pipefail
+          echo "updated=false" >> "$GITHUB_OUTPUT"
           git remote add upstream https://github.com/can1357/oh-my-pi.git 2>/dev/null || git remote set-url upstream https://github.com/can1357/oh-my-pi.git
           git fetch --no-tags upstream main
           upstream_tip=$(git rev-parse upstream/main)
@@ -72,13 +74,30 @@ jobs:
           rm -rf "$probe_dir"
 
           git config user.name github-actions[bot]
+          git config user.email 41898282+github-actions[bot]@users.noreply.github.com
+          current_tracked=$(tr -d '[:space:]' < android/UPSTREAM_TRACKED 2>/dev/null || true)
+          if [[ "$current_tracked" == "$upstream_tip" ]]; then
+            echo "already tracked: $upstream_tip"
+            exit 0
+          fi
           printf '%s\n' "$upstream_tip" > android/UPSTREAM_TRACKED
           printf '%s\n' "$upstream_tip" > android/UPSTREAM_COMMIT
           git add android/UPSTREAM_TRACKED android/UPSTREAM_COMMIT
-          git commit -m "chore: track upstream ${upstream_tip:0:12}" || echo "already tracked: $upstream_tip"
+          if git diff --cached --quiet; then
+            echo "no pin change to commit: $upstream_tip"
+            exit 0
+          fi
+          git commit -m "chore: track upstream ${upstream_tip:0:12}"
           git push origin HEAD:refs/heads/main
+          echo "updated=true" >> "$GITHUB_OUTPUT"
         env:
           PUBLISH_UPSTREAM_BRANCH: ${{ vars.PUBLISH_UPSTREAM_BRANCH }}
+      - name: Dispatch port patches
+        if: steps.sync.outputs.updated == 'true'
+        shell: bash
+        run: gh workflow run port-patches.yml --repo "${{ github.repository }}" --ref main
+        env:
+          GH_TOKEN: ${{ github.token }}
       - name: Notify track failure
         if: failure()
         shell: bash

@@ -38,22 +38,25 @@ There is **one** delivery mechanism: the sequential raw Git patch queue.
 
 `android/scripts/apply-patches.sh` selects `OMP_PATCH_PROFILE=standard` or
 `extended` (default `extended`). It validates the matching manifest
-(`MANIFEST.standard` = 01..05, `MANIFEST` = 01..05+90). It checks each patch
-with `git apply --check`, then applies patches in manifest order. It also
-accepts a tree that already has the patches.
+(`MANIFEST.standard` excludes 9x fork feature patches; `MANIFEST` is the full
+active queue and may include 9x patches when enabled). The current active
+queue is 01..05; `90-isolation-retained.patch` is preserved in
+`android/disabled-patches/` and is not applied. It checks each patch with
+`git apply --check`, then applies patches in manifest order. It also accepts a
+tree that already has the patches.
 
 When upstream changes, the queue is ported by per-file three-way merge against
 the new upstream tip: merge upstream into the patched tree, resolve each
 conflict by keeping the upstream refactor and re-expressing the Android delta,
 then regenerate the five port slices independently by pathspec from the same
 clean pin. `android/scripts/regen-patches.sh` rebuilds those slices against
-`android/UPSTREAM_COMMIT` and leaves `90-isolation-retained.patch` untouched
+`android/UPSTREAM_COMMIT` and leaves any active 9x feature patch untouched
 because its hunks are written against the port result. The sync workflow
 applies the queue in CI. Release workflows apply it again, idempotently, after
 they check out the immutable release tag.
 
-Current port target: upstream oh-my-pi **19.4.7**, commit
-`56cc1ebf50960589f411d4214a54b97a544677c9`. 19.1.0 renamed the crate
+Current port target: upstream oh-my-pi **19.8.6**, commit
+`572fc278366bed7e80ea335390678cb78f1a2de0`. 19.1.0 renamed the crate
 directories (`pi-natives`/`pi-shell`/`pi-builtins`/`pi-vfs` to
 `natives`/`shell`/`builtins`/`vfs`, packages `omp-*`) and moved the published
 installer to `scripts/install.sh`; the queue and the helper scripts resolve the
@@ -67,18 +70,18 @@ auditable on every refresh:
 
 | layer | files | added | removed | new files |
 |---|---|---|---|---|
-| `01-bionic-rust.patch` | 30 | 617 | 202 | 0 |
+| `01-bionic-rust.patch` | 33 | 685 | 122 | 0 |
 | `02-native-ipc.patch` | 7 | 550 | 38 | 0 |
-| `03-termux-api.patch` | 25 | 1841 | 125 | 5 |
+| `03-termux-api.patch` | 19 | 1793 | 135 | 5 |
 | `04-repo-root.patch` | 7 | 98 | 12 | 1 |
 | `05-android-motion.patch` | 1 | 5 | 1 | 0 |
-| `90-isolation-retained.patch` | 37 | 5035 | 173 | 7 |
+| `90-isolation-retained.patch` | 37 | 5035 | 173 | 7 | optional, currently in `disabled-patches/` |
 
 `04` is repoRoot only, and `90` is the diff from the standard result to the
 full tree, so the standard profile stays self-contained: no file in `04` may
 reference a module that only `90` creates.
 
-- Port work in slices `01`..`03`: 57 files. bionic gaps, dropped native
+- Port work in slices `01`..`03`: 59 files. bionic gaps, dropped native
   backends, IPC relocation, Termux:API surfaces, Android platform gating,
   clipboard and browser adaptations, installer and overlay scripts.
 - Fork feature in slice `04`: 7 files (`repoRoot` plumbing, see the section
@@ -278,8 +281,10 @@ persisted into cold Agent Hub rows (upstream moved the scan to
 descriptors keep it, so recovery and release still work; only the Hub hint of
 a restarted session is missing.
 
-This feature is not Android-gated. The port carries it in the same queue
-(`90-isolation-retained.patch`), so releases from this fork keep it.
+This feature is not Android-gated. When enabled, the port carries it as an
+optional 9x patch (`90-isolation-retained.patch`) on top of the same queue.
+It is currently kept in `android/disabled-patches/` and is not part of the
+active `01..05` queue.
 
 Task-isolation workspaces now outlive a run. Spawn writes
 `.omp-isolation-state.json` beside the owner marker. It records the id, parent

@@ -1,8 +1,8 @@
 diff --git a/packages/coding-agent/src/task/index.ts b/packages/coding-agent/src/task/index.ts
-index e7c0781..0c03c5f 100644
+index 3b51677..26e7955 100644
 --- a/packages/coding-agent/src/task/index.ts
 +++ b/packages/coding-agent/src/task/index.ts
-@@ -383,6 +383,7 @@ function resolveSpawnItems(params: TaskParams): TaskItem[] {
+@@ -432,6 +432,7 @@ function resolveSpawnItems(params: TaskParams): TaskItem[] {
  	const item: TaskItem = { name: params.name, agent: params.agent, task: params.task };
  	if (params.steps !== undefined) item.steps = params.steps;
  	if ("solutionSpace" in params) item.solutionSpace = params.solutionSpace;
@@ -10,7 +10,7 @@ index e7c0781..0c03c5f 100644
  	if ("outputSchema" in params) item.outputSchema = params.outputSchema;
  	if ("schemaMode" in params) item.schemaMode = params.schemaMode;
  	if ("tools" in params) item.tools = params.tools;
-@@ -407,6 +408,11 @@ function spawnParamsFor(params: TaskParams, item: TaskItem, defaultAgent: string
+@@ -456,6 +457,11 @@ function spawnParamsFor(params: TaskParams, item: TaskItem, defaultAgent: string
  	if (item.task !== undefined) spawn.task = item.task;
  	if (item.steps !== undefined) spawn.steps = item.steps;
  	if (item.solutionSpace !== undefined) spawn.solutionSpace = item.solutionSpace;
@@ -22,7 +22,7 @@ index e7c0781..0c03c5f 100644
  	if (params.context !== undefined) spawn.context = params.context;
  	if ("outputSchema" in item) spawn.outputSchema = item.outputSchema;
  	if ("schemaMode" in item) spawn.schemaMode = item.schemaMode;
-@@ -961,7 +967,7 @@ export class TaskTool implements AgentTool<TaskToolSchemaInstance, TaskToolDetai
+@@ -1009,7 +1015,7 @@ export class TaskTool implements AgentTool<TaskToolSchemaInstance, TaskToolDetai
  		params: TaskParams,
  	): Pick<StructuredSubagentRequest, "isolation" | "blockedAgent" | "enableLsp" | "enableIrc" | "maxRuntimeMs"> {
  		return {
@@ -31,7 +31,7 @@ index e7c0781..0c03c5f 100644
  			blockedAgent: this.#blockedAgent,
  			enableLsp: this.session.enableLsp ?? true,
  			enableIrc: isSessionIrcEnabled(this.session),
-@@ -1182,7 +1188,9 @@ export class TaskTool implements AgentTool<TaskToolSchemaInstance, TaskToolDetai
+@@ -1230,7 +1236,9 @@ export class TaskTool implements AgentTool<TaskToolSchemaInstance, TaskToolDetai
  				try {
  					return { policy: await this.#resolveSpawnPreflight(spawn) };
  				} catch (error) {
@@ -58,10 +58,10 @@ index 9d6c619..ef62266 100644
  
  /** Fingerprint of a captured delta, used to skip re-committing an unchanged workspace on release. */
 diff --git a/packages/coding-agent/src/task/structured-subagent.ts b/packages/coding-agent/src/task/structured-subagent.ts
-index d0c5797..57cc1cc 100644
+index aab0473..2704622 100644
 --- a/packages/coding-agent/src/task/structured-subagent.ts
 +++ b/packages/coding-agent/src/task/structured-subagent.ts
-@@ -112,6 +112,7 @@ export interface StructuredSubagentIsolationControls {
+@@ -116,6 +116,7 @@ export interface StructuredSubagentIsolationControls {
  	requested?: boolean;
  	merge?: "patch" | "branch";
  	apply?: boolean;
@@ -69,7 +69,7 @@ index d0c5797..57cc1cc 100644
  }
  
  /** Identity and presentation metadata supplied by the calling surface. */
-@@ -225,6 +226,7 @@ export interface EffectiveSubagentPolicy {
+@@ -233,6 +234,7 @@ export interface EffectiveSubagentPolicy {
  	schema: StructuredSubagentSchemaResolution;
  	planMode: boolean;
  	isIsolated: boolean;
@@ -77,7 +77,7 @@ index d0c5797..57cc1cc 100644
  	mergeMode: "patch" | "branch";
  	applyChanges: boolean;
  	enableLsp: boolean;
-@@ -338,7 +340,10 @@ function assertPlanControlsAllowed(request: StructuredSubagentRequest, planMode:
+@@ -348,7 +350,10 @@ function assertPlanControlsAllowed(request: StructuredSubagentRequest, planMode:
  	const isolation = request.isolation;
  	if (
  		isolation &&
@@ -89,7 +89,7 @@ index d0c5797..57cc1cc 100644
  	) {
  		throw new StructuredSubagentError(
  			"preflight",
-@@ -616,6 +621,7 @@ export async function resolveEffectiveSubagentPolicy(
+@@ -635,6 +640,7 @@ export async function resolveEffectiveSubagentPolicy(
  		schema,
  		planMode,
  		isIsolated,
@@ -97,7 +97,7 @@ index d0c5797..57cc1cc 100644
  		mergeMode: request.isolation?.merge ?? cfgTaskIsolationMerge.get(request.session.settings),
  		applyChanges:
  			request.isolation?.apply ??
-@@ -1027,7 +1033,7 @@ export async function runStructuredSubagent(request: StructuredSubagentRequest):
+@@ -1108,7 +1114,7 @@ export async function runStructuredSubagent(request: StructuredSubagentRequest):
  		let isolationContext: IsolationContext | null = null;
  		if (policy.isIsolated) {
  			try {
@@ -107,29 +107,29 @@ index d0c5797..57cc1cc 100644
  				const message = error instanceof Error ? error.message : String(error);
  				throw new StructuredSubagentError(
 diff --git a/packages/coding-agent/src/task/task-details.ts b/packages/coding-agent/src/task/task-details.ts
-index fc66958..48db24c 100644
+index d79dc78..f26b84a 100644
 --- a/packages/coding-agent/src/task/task-details.ts
 +++ b/packages/coding-agent/src/task/task-details.ts
-@@ -97,6 +97,8 @@ export interface TaskItem {
- 	tools?: string[];
- 	/** Run this spawn in an isolated worktree (batch form; flat form carries it top-level). */
+@@ -100,6 +100,8 @@ export interface TaskItem {
  	isolated?: boolean;
+ 	/** Delivery of this background spawn's result; overrides the call's {@link TaskParams.wake}. */
+ 	wake?: "each" | "all";
 +	/** Repository to isolate: defaults to the current cwd's. Meaningless without `isolated`. */
 +	repoRoot?: string;
  }
  
  /**
-@@ -132,6 +134,8 @@ export interface TaskParams {
- 	context?: string;
- 	/** Run in an isolated worktree (flat form; per-item in batch form). */
- 	isolated?: boolean;
+@@ -140,6 +142,8 @@ export interface TaskParams {
+ 	 * briefly for the others and delivers them in batches. Per-item `wake` overrides it.
+ 	 */
+ 	wake?: "each" | "all";
 +	/** Repository to isolate: defaults to the current cwd's. Meaningless without `isolated`. */
 +	repoRoot?: string;
  }
  
  /**
 diff --git a/packages/coding-agent/src/task/types.ts b/packages/coding-agent/src/task/types.ts
-index d520dac..eaf3853 100644
+index 8ce90f8..4ec5a11 100644
 --- a/packages/coding-agent/src/task/types.ts
 +++ b/packages/coding-agent/src/task/types.ts
 @@ -62,6 +62,7 @@ export const taskItemSchema = type({
@@ -140,7 +140,7 @@ index d520dac..eaf3853 100644
  	"outputSchema?": outputSchemaInputSchema,
  	"schemaMode?": '"permissive" | "strict"',
  	"tools?": "string[]",
-@@ -72,6 +73,7 @@ const taskItemSchemaIsolated = type({
+@@ -73,6 +74,7 @@ const taskItemSchemaIsolated = type({
  	agent: "string = 'task'",
  	task: "string",
  	solutionSpace: "string",
@@ -148,7 +148,7 @@ index d520dac..eaf3853 100644
  	"outputSchema?": outputSchemaInputSchema,
  	"schemaMode?": '"permissive" | "strict"',
  	"tools?": "string[]",
-@@ -84,6 +86,7 @@ export const taskSchema = type({
+@@ -86,6 +88,7 @@ export const taskSchema = type({
  	agent: "string = 'task'",
  	task: "string",
  	solutionSpace: "string",
@@ -156,7 +156,7 @@ index d520dac..eaf3853 100644
  	"outputSchema?": outputSchemaInputSchema,
  	"schemaMode?": '"permissive" | "strict"',
  	"tools?": "string[]",
-@@ -95,6 +98,7 @@ const taskSchemaNoIsolation = type({
+@@ -97,6 +100,7 @@ const taskSchemaNoIsolation = type({
  	agent: "string = 'task'",
  	task: "string",
  	solutionSpace: "string",
@@ -164,7 +164,7 @@ index d520dac..eaf3853 100644
  	"outputSchema?": outputSchemaInputSchema,
  	"schemaMode?": '"permissive" | "strict"',
  	"tools?": "string[]",
-@@ -156,6 +160,11 @@ function createTaskSchema(options: {
+@@ -160,6 +164,11 @@ function createTaskSchema(options: {
  }): BaseType {
  	const agent = taskAgentSchemaRule(options.defaultAgent);
  	const taskFields = options.steps ? { steps: "string[]" } : { task: "string" };
@@ -176,7 +176,7 @@ index d520dac..eaf3853 100644
  	const effortField = options.effortEnabled ? { "effort?": effortRule } : {};
  	const schemaFields = options.structured
  		? { "outputSchema?": outputSchemaInputSchema, "schemaMode?": '"permissive" | "strict"' }
-@@ -172,6 +181,7 @@ function createTaskSchema(options: {
+@@ -176,6 +185,7 @@ function createTaskSchema(options: {
  				"name?": "string",
  				agent,
  				...taskFields,
@@ -184,7 +184,7 @@ index d520dac..eaf3853 100644
  				solutionSpace: "string",
  				...effortField,
  				...schemaFields,
-@@ -192,6 +202,7 @@ function createTaskSchema(options: {
+@@ -198,6 +208,7 @@ function createTaskSchema(options: {
  			"name?": "string",
  			agent,
  			...taskFields,
@@ -192,7 +192,7 @@ index d520dac..eaf3853 100644
  			solutionSpace: "string",
  			...effortField,
  			...schemaFields,
-@@ -212,6 +223,7 @@ function createTaskSchema(options: {
+@@ -220,6 +231,7 @@ function createTaskSchema(options: {
  			"name?": "string",
  			agent,
  			...taskFields,
@@ -200,7 +200,7 @@ index d520dac..eaf3853 100644
  			solutionSpace: "string",
  			...effortField,
  			...schemaFields,
-@@ -225,6 +237,7 @@ function createTaskSchema(options: {
+@@ -233,6 +245,7 @@ function createTaskSchema(options: {
  		"name?": "string",
  		agent,
  		...taskFields,
@@ -209,7 +209,7 @@ index d520dac..eaf3853 100644
  		...effortField,
  		...schemaFields,
 diff --git a/packages/coding-agent/src/task/worktree.ts b/packages/coding-agent/src/task/worktree.ts
-index ca77a3d..d1aa25d 100644
+index c2fb071..89bd074 100644
 --- a/packages/coding-agent/src/task/worktree.ts
 +++ b/packages/coding-agent/src/task/worktree.ts
 @@ -52,23 +52,41 @@ export interface WorktreeBaseline {
@@ -259,7 +259,7 @@ index ca77a3d..d1aa25d 100644
  	// A linked work tree's git dir differs from the common dir; git ignores
  	// `core.bare` there, so only the main git dir can be bare.
  	if (gitDir === commonDir && isGitTrue(await repo.configGet("core.bare"))) {
-@@ -714,8 +732,9 @@ export async function ensureIsolation(
+@@ -725,8 +743,9 @@ export async function ensureIsolation(
  	baseCwd: string,
  	id: string,
  	preferred?: IsoBackendKind,
@@ -270,7 +270,7 @@ index ca77a3d..d1aa25d 100644
  	const sourceCommonDir = vcs.requireGit(repoRoot).info().commonDir;
  	const baseDir = taskIsolationBaseDir(repoRoot, id);
  	const mergedDir = path.join(baseDir, TASK_ISOLATION_MOUNT_DIR);
-diff --git a/packages/coding-agent/test/repo-root-isolation.test.ts b/packages/coding-agent/test/repo-root-isolation.test.ts
+diff --git b/packages/coding-agent/test/repo-root-isolation.test.ts b/packages/coding-agent/test/repo-root-isolation.test.ts
 new file mode 100644
 index 0000000..c71b3bd
 --- /dev/null

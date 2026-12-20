@@ -6,8 +6,8 @@ Release automation bundles official upstream Bionic Bun (`oven-sh/bun`), split J
 
 | Workflow | Trigger | Purpose |
 |---|---|---|
-| `sync-upstream.yml` | Scheduled / manual | Track `can1357/oh-my-pi` `main` into `android/UPSTREAM_TRACKED`, dispatch `port-patches.yml`. |
-| `port-patches.yml` | Sync completion / manual | Apply patch queue (`extended`), validate YAML & lockfile, push `mod`, tag `v<ver>-termux-ex`, dispatch release. |
+| `sync-upstream.yml` | Scheduled / manual | Track `can1357/oh-my-pi` `main` into `android/UPSTREAM_TRACKED`; dispatch `port-patches.yml` only when the pin actually advances. |
+| `port-patches.yml` | Manual / sync pin update | Apply patch queue (`extended`), validate YAML & lockfile, push `mod` only when the generated tree changes, tag one release per unique tree, dispatch release. |
 | `ci.yml` | Push (`main`) / PR / manual / `workflow_call` | Typecheck, collab web build, clean-upstream patch apply, overlay/input/deb checks, host Rust & Bun tests. |
 | `android-release.yml` | Tag `v*-termux-ex*` / manual | Run `ci.yml` preflight, cross-compile `.node` + `libomp-compat.so`, build JS bundle, package `.tar.gz` + `.deb`, publish release. |
 
@@ -27,4 +27,9 @@ Release automation bundles official upstream Bionic Bun (`oven-sh/bun`), split J
 
 ## Failure behavior
 
-Upstream sync/port failures open or update a GitHub issue. Existing release tags are never overwritten (tag collisions append `-r<sha12>`). Checksum, architecture, stamp, or Chromium-gate mismatches fail closed.
+Upstream sync/port failures open or update a GitHub issue. A sync run with an
+unchanged pin does not dispatch a port; a generated tree identical to
+`origin/mod` skips commit, tag and release; an existing release tag with the
+same tree is reused, never duplicated. Existing release tags are never
+overwritten (tag collisions append `-r<sha12>`). Checksum, architecture,
+stamp, or Chromium-gate mismatches fail closed.

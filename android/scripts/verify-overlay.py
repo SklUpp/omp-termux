@@ -188,5 +188,30 @@ if "relocated endpoint is stable across processes" not in read_required(
 ):
     raise SystemExit("overlay verification failed: IPC cross-process regression test missing")
 
+# Fresh upstream added live/system-audio APIs after the previous pin. Keep
+# their Android fallbacks in the overlay so compile-only regressions fail
+# the release preflight instead of the native cross-compile job.
+for marker in (
+    'pub struct AudioCaptureOpening {\n\t_private: ()',
+    "Native AudioCapture is unsupported on Android/Termux",
+    "Native AudioPlayback is unsupported on Android/Termux",
+):
+    if marker not in read_required(f"{NATIVES}/src/audio.rs"):
+        raise SystemExit(f"overlay verification failed: Android audio fallback missing: {marker!r}")
+for marker in (
+    'pub struct LiveWebRtcPeer {\n\t_private: ()',
+    "Native LiveWebRtcPeer is unsupported on Android/Termux",
+):
+    if marker not in read_required(f"{NATIVES}/src/live.rs"):
+        raise SystemExit(f"overlay verification failed: Android live audio fallback missing: {marker!r}")
+if "system audio capture is unsupported on Android/Termux" not in read_required(
+    f"{NATIVES}/src/desktop/system_audio.rs"
+):
+    raise SystemExit("overlay verification failed: Android system-audio fallback missing")
+if '#[cfg(not(target_os = "android"))]\n\tsystem_audio:' not in read_required(
+    f"{NATIVES}/src/desktop/mod.rs"
+):
+    raise SystemExit("overlay verification failed: Android desktop system-audio field gate missing")
+
 present = sum((ROOT / path).exists() for path in checks)
 print(f"Android overlay verified: {present} gates + browser/update/ipc overlays, version {version}")

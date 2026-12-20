@@ -69,10 +69,10 @@ index 1c16e04..3717a1c 100644
  	const manager = ompPath ? await managedInstallName(ompPath) : undefined;
  	if (manager) {
 diff --git a/packages/coding-agent/src/main.ts b/packages/coding-agent/src/main.ts
-index 5d1f0df..5740da7 100644
+index 75f056a..be9474d 100644
 --- a/packages/coding-agent/src/main.ts
 +++ b/packages/coding-agent/src/main.ts
-@@ -322,6 +322,12 @@ async function checkForNewVersion(currentVersion: string): Promise<string | unde
+@@ -317,6 +317,12 @@ async function checkForNewVersion(currentVersion: string): Promise<string | unde
  	if (!cfgStartupCheckUpdate.get(settings) && !cfgUpdateAuto.get(settings)) {
  		return;
  	}
@@ -86,7 +86,7 @@ index 5d1f0df..5740da7 100644
  		// Checkouts update through git and a manager (Tern) updates its own omp.
  		if (isSourceCheckout() || (await managedInstallName(process.execPath))) return;
 diff --git a/packages/coding-agent/src/modes/controllers/event-controller.ts b/packages/coding-agent/src/modes/controllers/event-controller.ts
-index 337c1c0..0af2276 100644
+index 19a1730..1154119 100644
 --- a/packages/coding-agent/src/modes/controllers/event-controller.ts
 +++ b/packages/coding-agent/src/modes/controllers/event-controller.ts
 @@ -64,6 +64,7 @@ import {
@@ -97,7 +97,7 @@ index 337c1c0..0af2276 100644
  import { cfgSpeechEnabled, cfgSpeechMode } from "../../tts/settings";
  import { SpeechEnhancer } from "../../tts/speech-enhancer";
  import { vocalizer } from "../../tts/vocalizer";
-@@ -447,6 +448,7 @@ export class EventController {
+@@ -452,6 +453,7 @@ export class EventController {
  	// started over, and only the retry lifecycle events tell that apart from the
  	// final settle.
  	#retryPending = false;
@@ -105,7 +105,7 @@ index 337c1c0..0af2276 100644
  	/** Next-message prediction offered as composer ghost text after a completed turn. */
  	readonly composerPrediction: ComposerPredictionController;
  	// Insertion order is the eviction order when a burst exceeds the live-region cap.
-@@ -716,6 +718,9 @@ export class EventController {
+@@ -721,6 +723,9 @@ export class EventController {
  		this.#unwatchMainRun?.();
  		this.#unwatchMainRun = undefined;
  		this.#clearIrcExpiry();
@@ -115,7 +115,7 @@ index 337c1c0..0af2276 100644
  	}
  
  	/** Forget the current turn's tool-call bookkeeping: timeline cards, streamed-call routing, and reply blocks. */
-@@ -1852,6 +1857,7 @@ export class EventController {
+@@ -1857,6 +1862,7 @@ export class EventController {
  	}
  
  	async #handleAgentStart(_event: Extract<AgentSessionEvent, { type: "agent_start" }>): Promise<void> {
@@ -123,7 +123,7 @@ index 337c1c0..0af2276 100644
  		// A loop started before the interrupt landed; that abort ends this loop
  		// as a plain user interrupt. Only main's run waits on outside work.
  		if (this.ctx.viewSession === this.ctx.session) this.#stoppedWaiting = false;
-@@ -3240,21 +3246,28 @@ export class EventController {
+@@ -3245,21 +3251,28 @@ export class EventController {
  			this.#heldMainStatus = undefined;
  			setRunStatus(this.#settledRunStatus(event, this.#retryPending));
  		}
@@ -165,7 +165,7 @@ index 337c1c0..0af2276 100644
  	}
  
  	/**
-@@ -3800,6 +3813,11 @@ export class EventController {
+@@ -3803,6 +3816,11 @@ export class EventController {
  			type: "error",
  			actions: "focus",
  		});
@@ -177,7 +177,7 @@ index 337c1c0..0af2276 100644
  	}
  
  	sendCompletionNotification(event: Extract<AgentSessionEvent, { type: "agent_end" }>): void {
-@@ -3825,5 +3843,8 @@ export class EventController {
+@@ -3828,5 +3846,8 @@ export class EventController {
  			type: "completion",
  			actions: "focus",
  		});
@@ -186,8 +186,51 @@ index 337c1c0..0af2276 100644
 +		void sendAndroidNotification("omp", "Complete").catch(() => {});
  	}
  }
+diff --git a/packages/coding-agent/src/slash-commands/builtin-collaboration.ts b/packages/coding-agent/src/slash-commands/builtin-collaboration.ts
+index 5a4519f..cec8fed 100644
+--- a/packages/coding-agent/src/slash-commands/builtin-collaboration.ts
++++ b/packages/coding-agent/src/slash-commands/builtin-collaboration.ts
+@@ -516,6 +516,17 @@ export const BUILTIN_COLLABORATION_SLASH_COMMANDS: ReadonlyArray<SlashCommandSpe
+ 		handleTui: async (command, runtime) => {
+ 			const { ctx } = runtime;
+ 			const arg = command.args.trim().toLowerCase();
++			const copy = async (text: string): Promise<boolean> => {
++				try {
++					await copyToClipboard(text);
++					return true;
++				} catch (error) {
++					// A rejected copy must not escape as an unhandled rejection and leave
++					// the draft in the editor without feedback.
++					runtime.ctx.showWarning(`Copy failed: ${errorMessage(error)}`);
++					return false;
++				}
++			};
+ 			if (!arg) {
+ 				clearSubmittedText(runtime);
+ 				await ctx.showCopySelector();
+@@ -525,12 +536,18 @@ export const BUILTIN_COLLABORATION_SLASH_COMMANDS: ReadonlyArray<SlashCommandSpe
+ 				// Created first, so the copied path is one to cd into or drop files in.
+ 				const localRoot = ctx.session.localRoot;
+ 				await fs.mkdir(localRoot, { recursive: true });
+-				await copyToClipboard(localRoot);
++				if (!(await copy(localRoot))) {
++					clearSubmittedText(runtime);
++					return;
++				}
+ 				ctx.showStatus(`Copied ${shortenPath(localRoot)} to clipboard`, feedback.receipt);
+ 			} else {
+ 				const target = copyTarget(arg, ctx);
+ 				if (typeof target === "object") {
+-					await copyToClipboard(target.text);
++					if (!(await copy(target.text))) {
++						clearSubmittedText(runtime);
++						return;
++					}
+ 					ctx.showStatus(target.status, feedback.receipt);
+ 				} else ctx.showStatus(target ?? "Usage: /copy [code|cmd|link|local]");
+ 			}
 diff --git a/packages/coding-agent/src/tools/ask.ts b/packages/coding-agent/src/tools/ask.ts
-index 299fd38..dbdb18c 100644
+index 6722727..83792c5 100644
 --- a/packages/coding-agent/src/tools/ask.ts
 +++ b/packages/coding-agent/src/tools/ask.ts
 @@ -59,6 +59,12 @@ import askBooldeckInvalidTemplate from "../prompts/tools/ask-booldeck-invalid.md
@@ -229,7 +272,7 @@ index 299fd38..dbdb18c 100644
  	}
  
  	async #answerImageBlocks(
-@@ -656,81 +670,99 @@ export class AskTool implements AgentTool<typeof askSchema, AskToolDetails>, Fil
+@@ -656,91 +670,109 @@ export class AskTool implements AgentTool<typeof askSchema, AskToolDetails>, Fil
  			throw new ToolAbortError("Ask tool was cancelled by the user");
  		};
  
@@ -377,7 +420,17 @@ index 299fd38..dbdb18c 100644
 +			const text = prompt.render(askResultTemplate, {
 +				timedOut: answered.timedOut,
 +				json: JSON.stringify(data, null, 2),
-+				notes: notes && resultNotes.map(note => ({ ...note, text: note.text.replace(/\s+/g, " ").trim() })),
++				// A note keeps its line breaks, its later lines indented under its list item.
++				notes:
++					notes &&
++					resultNotes.map(note => ({
++						...note,
++						text: note.text
++							.replace(/\r\n?/g, "\n")
++							.replace(/[^\S\n]+/g, " ")
++							.trim()
++							.replace(/ *\n\s*/g, "\n  "),
++					})),
 +			});
 +			const imageBlocks = await this.#answerImageBlocks(answerImages, signal);
 +			return { content: [{ type: "text", text }, ...imageBlocks], details };
@@ -392,31 +445,45 @@ index 299fd38..dbdb18c 100644
 -		const text = prompt.render(askResultTemplate, {
 -			timedOut: answered.timedOut,
 -			json: JSON.stringify(data, null, 2),
--			notes: notes && resultNotes.map(note => ({ ...note, text: note.text.replace(/\s+/g, " ").trim() })),
+-			// A note keeps its line breaks, its later lines indented under its list item.
+-			notes:
+-				notes &&
+-				resultNotes.map(note => ({
+-					...note,
+-					text: note.text
+-						.replace(/\r\n?/g, "\n")
+-						.replace(/[^\S\n]+/g, " ")
+-						.trim()
+-						.replace(/ *\n\s*/g, "\n  "),
+-				})),
 -		});
 -		const imageBlocks = await this.#answerImageBlocks(answerImages, signal);
 -		return { content: [{ type: "text", text }, ...imageBlocks], details };
  	}
  }
 diff --git a/packages/coding-agent/src/tools/browser/launch.ts b/packages/coding-agent/src/tools/browser/launch.ts
-index 141a570..38e3b18 100644
+index 8f282c9..243d1a3 100644
 --- a/packages/coding-agent/src/tools/browser/launch.ts
 +++ b/packages/coding-agent/src/tools/browser/launch.ts
-@@ -387,8 +387,11 @@ async function loadBrowsers(): Promise<typeof BrowsersNs> {
+@@ -390,10 +390,13 @@ async function loadBrowsers(): Promise<typeof BrowsersNs> {
   * link clicks (#8673). Chrome for Testing uses a dedicated bundle id
   * (`com.google.chrome.for.testing`) that is never a user's default handler;
   * system Chrome is used on macOS only when Chrome for Testing cannot be
 - * obtained. Other platforms keep the download-avoiding system Chrome
-- * preference and fall back to Chrome for Testing. The managed browser is
+- * preference and fall back to Chrome for Testing, except where Chrome for
+- * Testing ships no build (linux/arm64): there a missing system Chromium is a
+- * tool error naming what to install. The managed browser is
 + * obtained. Android/Termux validates the explicit override and only accepts
 + * the external Termux:X11 package (a glibc Chrome cannot run there); when no
 + * working binary exists it throws install guidance instead of falling back to
 + * a managed Linux download. Other platforms keep the download-avoiding system
-+ * Chrome preference and fall back to Chrome for Testing. The managed browser is
++ * Chrome preference and fall back to Chrome for Testing, except where Chrome
++ * for Testing ships no build (linux/arm64): there a missing system Chromium
++ * is a tool error naming what to install. The managed browser is
   * cached under ~/.omp/puppeteer (getPuppeteerDir). Returns undefined when
   * platform detection fails (puppeteer default resolution takes over).
   * Exported so real-browser tests can probe launchability and skip on hosts
-@@ -397,7 +400,31 @@ async function loadBrowsers(): Promise<typeof BrowsersNs> {
+@@ -402,7 +405,31 @@ async function loadBrowsers(): Promise<typeof BrowsersNs> {
  let chromiumExecutablePromise: Promise<string | undefined> | undefined;
  export async function ensureChromiumExecutable(): Promise<string | undefined> {
  	const envPath = process.env.PUPPETEER_EXECUTABLE_PATH;
@@ -449,7 +516,7 @@ index 141a570..38e3b18 100644
  	// macOS: never route a background daemon through the user's GUI Chrome
  	// bundle; prefer the isolated Chrome for Testing binary instead (#8673).
  	const preferManagedChromium = process.platform === "darwin";
-@@ -539,14 +566,16 @@ function isExecutableFile(p: string): boolean {
+@@ -770,14 +797,16 @@ function isExecutableFile(p: string): boolean {
  async function isChromiumExecutable(p: string): Promise<boolean> {
  	if (!isExecutableFile(p)) return false;
  	// The version probe below launches the candidate. It exists to reject
@@ -474,7 +541,7 @@ index 141a570..38e3b18 100644
  	try {
  		const probeTimeoutMs = 3000;
  		const proc = Bun.spawn([p, "--version"], {
-@@ -683,6 +712,25 @@ function systemChromiumCandidates(
+@@ -914,6 +943,25 @@ function systemChromiumCandidates(
  			);
  			break;
  		}
@@ -500,7 +567,7 @@ index 141a570..38e3b18 100644
  		case "win32": {
  			const programFiles = process.env.ProgramFiles ?? "C:\\Program Files";
  			const programFilesX86 = process.env["ProgramFiles(x86)"] ?? "C:\\Program Files (x86)";
-diff --git a/packages/coding-agent/src/utils/android-helpers.ts b/packages/coding-agent/src/utils/android-helpers.ts
+diff --git b/packages/coding-agent/src/utils/android-helpers.ts b/packages/coding-agent/src/utils/android-helpers.ts
 new file mode 100644
 index 0000000..18428b8
 --- /dev/null
@@ -824,7 +891,7 @@ index a35a356..1182b96 100644
  	} finally {
  		releaseWrite?.();
  	}
-diff --git a/packages/coding-agent/test/android-helpers.test.ts b/packages/coding-agent/test/android-helpers.test.ts
+diff --git b/packages/coding-agent/test/android-helpers.test.ts b/packages/coding-agent/test/android-helpers.test.ts
 new file mode 100644
 index 0000000..c81775e
 --- /dev/null
@@ -1098,10 +1165,10 @@ index b684c63..d4c47e6 100644
 +	});
 +});
 diff --git a/packages/coding-agent/test/fixtures/browser-executable-probe.ts b/packages/coding-agent/test/fixtures/browser-executable-probe.ts
-index 497d309..f215916 100644
+index 62b298f..ddd8866 100644
 --- a/packages/coding-agent/test/fixtures/browser-executable-probe.ts
 +++ b/packages/coding-agent/test/fixtures/browser-executable-probe.ts
-@@ -9,7 +9,7 @@ import {
+@@ -13,7 +13,7 @@ import { asGlobalFetch } from "../helpers/fetch-mock";
  // Launch policy reads `process.platform`; Chrome-for-Testing platform detection reads `os.platform()`, which Bun does
  // not derive from the `process.platform` override. Pin both so the child resolves the emulated host's paths.
  const platform = process.env.OMP_BROWSER_PROBE_PLATFORM;
@@ -1109,7 +1176,7 @@ index 497d309..f215916 100644
 +if (platform === "darwin" || platform === "win32" || platform === "android") {
  	Object.defineProperty(process, "platform", { value: platform });
  	spyOn(os, "platform").mockReturnValue(platform);
- } else if (platform) {
+ } else if (platform === "linux-arm64") {
 diff --git a/packages/coding-agent/test/fixtures/clipboard-worker-copy.ts b/packages/coding-agent/test/fixtures/clipboard-worker-copy.ts
 index 98ca39a..a2dc6d1 100644
 --- a/packages/coding-agent/test/fixtures/clipboard-worker-copy.ts
@@ -1155,7 +1222,7 @@ index 98ca39a..a2dc6d1 100644
 +		error: error instanceof Error ? error.message : String(error),
 +	});
 +}
-diff --git a/packages/coding-agent/test/generator-android.test.ts b/packages/coding-agent/test/generator-android.test.ts
+diff --git b/packages/coding-agent/test/generator-android.test.ts b/packages/coding-agent/test/generator-android.test.ts
 new file mode 100644
 index 0000000..b27275e
 --- /dev/null
@@ -1390,7 +1457,7 @@ index 7763b5f..da6241d 100644
  	it("creates and copies the session's local:// directory with /copy local", async () => {
  		using tempDir = TempDir.createSync("pi-copy-local-");
  		const localRoot = path.join(tempDir.path(), "session", "local");
-diff --git a/packages/coding-agent/test/termux-notifications.test.ts b/packages/coding-agent/test/termux-notifications.test.ts
+diff --git b/packages/coding-agent/test/termux-notifications.test.ts b/packages/coding-agent/test/termux-notifications.test.ts
 new file mode 100644
 index 0000000..b56d3da
 --- /dev/null
@@ -1897,7 +1964,7 @@ index 0000000..b56d3da
 +		expect(calls).toEqual([["termux-notification-remove", statusId]]);
 +	});
 +});
-diff --git a/packages/coding-agent/test/tools/browser-android-chromium.test.ts b/packages/coding-agent/test/tools/browser-android-chromium.test.ts
+diff --git b/packages/coding-agent/test/tools/browser-android-chromium.test.ts b/packages/coding-agent/test/tools/browser-android-chromium.test.ts
 new file mode 100644
 index 0000000..7720ed1
 --- /dev/null
@@ -2251,46 +2318,3 @@ index 2cddb21..c1ce41e 100644
  	}
  }
  
-diff --git a/packages/coding-agent/src/slash-commands/builtin-collaboration.ts b/packages/coding-agent/src/slash-commands/builtin-collaboration.ts
-index 5aa4b91..c43643c 100644
---- a/packages/coding-agent/src/slash-commands/builtin-collaboration.ts
-+++ b/packages/coding-agent/src/slash-commands/builtin-collaboration.ts
-@@ -511,6 +511,17 @@ export const BUILTIN_COLLABORATION_SLASH_COMMANDS: ReadonlyArray<SlashCommandSpe
- 		handleTui: async (command, runtime) => {
- 			const { ctx } = runtime;
- 			const arg = command.args.trim().toLowerCase();
-+			const copy = async (text: string): Promise<boolean> => {
-+				try {
-+					await copyToClipboard(text);
-+					return true;
-+				} catch (error) {
-+					// A rejected copy must not escape as an unhandled rejection and leave
-+					// the draft in the editor without feedback.
-+					runtime.ctx.showWarning(`Copy failed: ${errorMessage(error)}`);
-+					return false;
-+				}
-+			};
- 			if (!arg) {
- 				clearSubmittedText(runtime);
- 				await ctx.showCopySelector();
-@@ -520,12 +531,18 @@ export const BUILTIN_COLLABORATION_SLASH_COMMANDS: ReadonlyArray<SlashCommandSpe
- 				// Created first, so the copied path is one to cd into or drop files in.
- 				const localRoot = ctx.session.localRoot;
- 				await fs.mkdir(localRoot, { recursive: true });
--				await copyToClipboard(localRoot);
-+				if (!(await copy(localRoot))) {
-+					clearSubmittedText(runtime);
-+					return;
-+				}
- 				ctx.showStatus(`Copied ${shortenPath(localRoot)} to clipboard`, feedback.receipt);
- 			} else {
- 				const target = copyTarget(arg, ctx);
- 				if (typeof target === "object") {
--					await copyToClipboard(target.text);
-+					if (!(await copy(target.text))) {
-+						clearSubmittedText(runtime);
-+						return;
-+					}
- 					ctx.showStatus(target.status, feedback.receipt);
- 				} else ctx.showStatus(target ?? "Usage: /copy [code|cmd|link|local]");
- 			}

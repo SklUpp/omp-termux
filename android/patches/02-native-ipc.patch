@@ -584,25 +584,26 @@ index 8fbc6f7..8c1b5da 100644
 +	}
 +}
 diff --git a/packages/natives/native/index.js b/packages/natives/native/index.js
-index 5e59303..6e9351a 100644
+index 35ec1a0..448bada 100644
 --- a/packages/natives/native/index.js
 +++ b/packages/natives/native/index.js
-@@ -22,8 +22,12 @@ import { adaptDesktopSession } from "./desktop-adapter.js";
+@@ -22,9 +22,13 @@ import { adaptDesktopSession } from "./desktop-adapter.js";
  const nativeBindings = loadNative();
  // --- generated native exports (do not edit) ---
  // classes
 -export const AudioCapture = nativeBindings.AudioCapture ?? missingNativeClass("AudioCapture");
--export const AudioPlayback = nativeBindings.AudioPlayback ?? missingNativeClass("AudioPlayback");
 +export const AudioCapture = process.platform === "android"
 +	? (() => { const v = nativeBindings.AudioCapture; if (v !== undefined) return v; const err = function err() { throw new Error("Native AudioCapture is unsupported on Android/Termux"); }; return new Proxy(err, { construct: err, apply: err, get(_t, p){ if(p==="then") return undefined; return err; } }); })()
 +	: (nativeBindings.AudioCapture ?? missingNativeClass("AudioCapture"));
+ export const AudioCaptureOpening = nativeBindings.AudioCaptureOpening ?? missingNativeClass("AudioCaptureOpening");
+-export const AudioPlayback = nativeBindings.AudioPlayback ?? missingNativeClass("AudioPlayback");
 +export const AudioPlayback = process.platform === "android"
 +	? (() => { const v = nativeBindings.AudioPlayback; if (v !== undefined) return v; const err = function err() { throw new Error("Native AudioPlayback is unsupported on Android/Termux"); }; return new Proxy(err, { construct: err, apply: err, get(_t, p){ if(p==="then") return undefined; return err; } }); })()
 +	: (nativeBindings.AudioPlayback ?? missingNativeClass("AudioPlayback"));
  export const ConsoleInputReader = nativeBindings.ConsoleInputReader ?? missingNativeClass("ConsoleInputReader");
+ export const DesktopFrameFeed = nativeBindings.DesktopFrameFeed ?? missingNativeClass("DesktopFrameFeed");
  export const DesktopSession = adaptDesktopSession(nativeBindings.DesktopSession);
- export const DiffStream = nativeBindings.DiffStream ?? missingNativeClass("DiffStream");
-@@ -36,7 +40,9 @@ export const HighlightStream = nativeBindings.HighlightStream ?? missingNativeCl
+@@ -38,7 +42,9 @@ export const HighlightStream = nativeBindings.HighlightStream ?? missingNativeCl
  export const IpcConnection = nativeBindings.IpcConnection ?? missingNativeClass("IpcConnection");
  export const IpcServer = nativeBindings.IpcServer ?? missingNativeClass("IpcServer");
  export const LineMatcher = nativeBindings.LineMatcher ?? missingNativeClass("LineMatcher");
@@ -613,10 +614,7 @@ index 5e59303..6e9351a 100644
  export const MacAppearanceObserver = nativeBindings.MacAppearanceObserver ?? missingNativeClass("MacAppearanceObserver");
  export const MacOSFrontApp = nativeBindings.MacOSFrontApp ?? missingNativeClass("MacOSFrontApp");
  export const MessageCounter = nativeBindings.MessageCounter ?? missingNativeClass("MessageCounter");
-@@ -73,10 +79,12 @@ export const astGrep = nativeBindings.astGrep ?? missingNativeExport("astGrep");
- export const astMatch = nativeBindings.astMatch ?? missingNativeExport("astMatch");
- export const blockRangeAt = nativeBindings.blockRangeAt ?? missingNativeExport("blockRangeAt");
- export const chromiumDeviceId = nativeBindings.chromiumDeviceId ?? missingNativeExport("chromiumDeviceId");
+@@ -78,7 +84,9 @@ export const chromiumDeviceId = nativeBindings.chromiumDeviceId ?? missingNative
  export const chromiumExit = nativeBindings.chromiumExit ?? missingNativeExport("chromiumExit");
  export const chromiumProcesses = nativeBindings.chromiumProcesses ?? missingNativeExport("chromiumProcesses");
  export const closeDesktopEventTaps = nativeBindings.closeDesktopEventTaps ?? missingNativeExport("closeDesktopEventTaps");
@@ -627,7 +625,7 @@ index 5e59303..6e9351a 100644
  export const cosineSimilarityPairs = nativeBindings.cosineSimilarityPairs ?? missingNativeExport("cosineSimilarityPairs");
  export const countTokens = nativeBindings.countTokens ?? missingNativeExport("countTokens");
  export const decodeSixelToPng = nativeBindings.decodeSixelToPng ?? missingNativeExport("decodeSixelToPng");
-@@ -152,7 +160,9 @@ export const pdfToMarkdown = nativeBindings.pdfToMarkdown ?? missingNativeExport
+@@ -158,7 +166,9 @@ export const pdfToMarkdown = nativeBindings.pdfToMarkdown ?? missingNativeExport
  export const processInfo = nativeBindings.processInfo ?? missingNativeExport("processInfo");
  export const processOutputFiles = nativeBindings.processOutputFiles ?? missingNativeExport("processOutputFiles");
  export const rasterizeSvg = nativeBindings.rasterizeSvg ?? missingNativeExport("rasterizeSvg");
@@ -639,7 +637,7 @@ index 5e59303..6e9351a 100644
  export const reapChild = nativeBindings.reapChild ?? missingNativeExport("reapChild");
  export const renderHtml = nativeBindings.renderHtml ?? missingNativeExport("renderHtml");
 diff --git a/packages/natives/native/loader-state.js b/packages/natives/native/loader-state.js
-index 59b3b67..7142d56 100644
+index 5974c6a..5f08d89 100644
 --- a/packages/natives/native/loader-state.js
 +++ b/packages/natives/native/loader-state.js
 @@ -37,6 +37,7 @@ const SUPPORTED_PLATFORMS = [
