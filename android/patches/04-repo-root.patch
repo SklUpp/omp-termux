@@ -345,7 +345,7 @@ index 2ed4ec6..4b8f33c 100644
  		["tells the parent an isolated agent cannot be messaged instead of calling it idle", {}, false],
  		// The runner keeps the workspace when captured changes could not be written; the hint must
 diff --git a/packages/coding-agent/test/task/worktree.test.ts b/packages/coding-agent/test/task/worktree.test.ts
-index b5fe1dd..5c1a358 100644
+index b5fe1dd..df66e13 100644
 --- a/packages/coding-agent/test/task/worktree.test.ts
 +++ b/packages/coding-agent/test/task/worktree.test.ts
 @@ -417,6 +417,35 @@ describe("getRepoRoot", () => {
@@ -374,10 +374,10 @@ index b5fe1dd..5c1a358 100644
 +		realpathSpy.mockRestore();
 +
 +		let calls = 0;
-+		const mismatchSpy = vi.spyOn(fs, "realpath").mockImplementation(async input => {
++		const mismatchSpy = vi.spyOn(fs, "realpath").mockImplementation((async (input: string | Buffer | URL) => {
 +			calls += 1;
-+			return calls === 1 ? `${repo}-outside` : path.resolve(input.toString());
-+		});
++			return calls === 1 ? `${repo}-outside` : path.resolve(String(input));
++		}) as unknown as typeof fs.realpath);
 +		await expect(getRepoRoot(repo, ".")).rejects.toThrow("does not match resolved git repository");
 +		mismatchSpy.mockRestore();
 +	});
