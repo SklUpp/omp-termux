@@ -3,12 +3,15 @@
 //! with the requested bounds. An OS grant, task lease, or microphone grant is
 //! not that decision. This module has no save-to-file path.
 
+#[cfg(not(target_os = "android"))]
 use std::time::Instant;
 
 use napi::{Error, Result, bindgen_prelude::Buffer};
 use napi_derive::napi;
 
-use super::{DesktopError, DesktopSession};
+#[cfg(not(target_os = "android"))]
+use super::DesktopError;
+use super::DesktopSession;
 use crate::task;
 
 #[cfg(target_os = "macos")]
@@ -28,6 +31,7 @@ pub(super) fn macos_unavailable() -> Option<&'static str> {
 	}
 }
 
+#[cfg(not(target_os = "android"))]
 #[napi]
 impl DesktopSession {
 	/// Conditional backend description; does not open a device or ask for OS
@@ -97,5 +101,35 @@ impl DesktopSession {
 	#[napi]
 	pub fn system_audio_stop(&self) -> bool {
 		self.core.system_audio.stop()
+	}
+}
+
+#[cfg(target_os = "android")]
+#[napi]
+impl DesktopSession {
+	/// Conditional backend description; does not open a device or ask for OS
+	/// grants.
+	#[napi]
+	pub fn system_audio_backend(&self) -> String {
+		"Unsupported: system audio capture is unsupported on Android/Termux".into()
+	}
+
+	/// Record the system render mix in memory. Unsupported on Android/Termux.
+	#[napi]
+	pub fn system_audio_record(
+		&self,
+		scope: String,
+		duration_ms: u32,
+		max_bytes: u32,
+		interactive_approval: bool,
+	) -> Result<task::Promise<Buffer>> {
+		let _ = (scope, duration_ms, max_bytes, interactive_approval);
+		Err(Error::from_reason("Native system audio capture is unsupported on Android/Termux"))
+	}
+
+	/// Stop early; nothing was captured on Android/Termux.
+	#[napi]
+	pub fn system_audio_stop(&self) -> bool {
+		false
 	}
 }

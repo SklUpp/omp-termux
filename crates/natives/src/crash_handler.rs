@@ -97,6 +97,7 @@ pub fn install() {
 			},
 		}));
 
+		#[cfg(not(target_os = "android"))]
 		std::alloc::set_alloc_error_hook(|layout| {
 			// Print the canonical line before doing anything allocation-prone.
 			// Capture raw IPs onto the stack up front so a secondary allocation

@@ -6,6 +6,43 @@ const RENAME_RETRY_INITIAL_MS = 5;
 const RENAME_RETRY_MAX_MS = 100;
 
 /**
+ * Filesystems without usable hard links (notably Android/Termux app storage)
+ * deny `link(2)` with EACCES/EPERM/ENOTSUP. Publishing can fall back to a copy
+ * with exclusive creation; real destination collisions stay errors.
+ */
+function isLinkUnsupported(error: unknown): boolean {
+	return (
+		hasFsCode(error, "EACCES") ||
+		hasFsCode(error, "EPERM") ||
+		hasFsCode(error, "ENOTSUP") ||
+		hasFsCode(error, "EOPNOTSUPP") ||
+		hasFsCode(error, "ENOSYS") ||
+		hasFsCode(error, "EXDEV") ||
+		hasFsCode(error, "EMLINK")
+	);
+}
+
+/** Publish `source` as `destination` by hard link, or by an exclusive copy when linking is unsupported. */
+export async function linkOrCopyFile(source: string, destination: string): Promise<void> {
+	try {
+		await fs.promises.link(source, destination);
+	} catch (error) {
+		if (!isLinkUnsupported(error)) throw error;
+		await fs.promises.copyFile(source, destination, fs.constants.COPYFILE_EXCL);
+	}
+}
+
+/** Synchronous counterpart of {@link linkOrCopyFile}. */
+export function linkOrCopyFileSync(source: string, destination: string): void {
+	try {
+		fs.linkSync(source, destination);
+	} catch (error) {
+		if (!isLinkUnsupported(error)) throw error;
+		fs.copyFileSync(source, destination, fs.constants.COPYFILE_EXCL);
+	}
+}
+
+/**
  * Publish a staged sibling file atomically, preserving an existing destination
  * across Windows `EPERM`/`EEXIST` replacement failures and retrying Windows
  * `EBUSY` share locks within the rename budget.
@@ -160,7 +197,7 @@ export async function moveFileAcrossDevices(source: string, destination: string)
 			} finally {
 				fs.closeSync(fd);
 			}
-			fs.linkSync(staging, destination);
+			linkOrCopyFileSync(staging, destination);
 			try {
 				fs.unlinkSync(source);
 			} catch (error) {

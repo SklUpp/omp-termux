@@ -364,6 +364,26 @@ describe("structured subagent policy", () => {
 		expect(discover).not.toHaveBeenCalled();
 	});
 
+	it("keeps explicit repoRoot only for isolated policy", async () => {
+		const isolatedPolicy = await resolvePolicy({
+			session: { config: { "task.isolation.enabled": true } },
+			call: { isolation: { requested: true, repoRoot: "/work/repo" } },
+		});
+		expect(isolatedPolicy).toMatchObject({ isIsolated: true, repoRoot: "/work/repo" });
+
+		const plainPolicy = await resolvePolicy({ call: { isolation: { repoRoot: "/work/repo" } } });
+		expect(plainPolicy).toMatchObject({ isIsolated: false, repoRoot: undefined });
+	});
+
+	it("rejects an explicit repoRoot-only isolation object in plan mode", async () => {
+		await expect(
+			resolvePolicy({
+				session: { planMode: true },
+				call: { isolation: { repoRoot: "/work/repo" } },
+			}),
+		).rejects.toThrow("isolation, apply, and merge controls are unavailable in plan mode");
+	});
+
 	it("reloads project task, retry, and service-tier policy before each launch", async () => {
 		await using live = await liveSettings("task:\n  enableEffort: true\nretry:\n  modelFallback: true\n");
 		await Bun.write(

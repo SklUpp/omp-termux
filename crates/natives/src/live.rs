@@ -5,13 +5,17 @@
 //! `omp_voice::live`. This class adapts its callbacks to non-blocking
 //! threadsafe functions. The peer owns the microphone itself.
 
+#[cfg(not(target_os = "android"))]
 use std::{path::PathBuf, sync::Arc};
 
 use napi::{
 	bindgen_prelude::Result,
-	threadsafe_function::{ThreadsafeFunction, ThreadsafeFunctionCallMode, UnknownReturnValue},
+	threadsafe_function::{ThreadsafeFunction, UnknownReturnValue},
 };
+#[cfg(not(target_os = "android"))]
+use napi::threadsafe_function::ThreadsafeFunctionCallMode;
 use napi_derive::napi;
+#[cfg(not(target_os = "android"))]
 use omp_voice::live::{
 	AudioProcessing, DEFAULT_OPEN_TIMEOUT_MS, LiveCallbacks, LiveOptions, LivePeerCore, OpusTocStats,
 };
@@ -199,6 +203,7 @@ pub struct LiveAudioStats {
 	pub dump_dropped_samples: f64,
 }
 
+#[cfg(not(target_os = "android"))]
 impl LiveAudioStats {
 	fn from_core(stats: &omp_voice::live::LiveAudioStats) -> Self {
 		let OpusTocStats { modes, bandwidths, frame_durations, stereo_packets } = stats.opus;
@@ -263,13 +268,74 @@ impl LiveAudioStats {
 	}
 }
 
+#[cfg(target_os = "android")]
+impl LiveAudioStats {
+	fn empty() -> Self {
+		Self {
+			rtp_packets: 0.0,
+			payload_bytes: 0.0,
+			empty_payloads: 0.0,
+			late_packets: 0.0,
+			lost_frames: 0.0,
+			plc_frames: 0.0,
+			fec_frames: 0.0,
+			decoded_samples: 0.0,
+			concealed_samples: 0.0,
+			average_bitrate_bps: 0.0,
+			jitter_ms: 0.0,
+			max_jitter_ms: 0.0,
+			max_arrival_gap_ms: 0.0,
+			arrival_gaps_over_40_ms: 0.0,
+			arrival_gaps_over_60_ms: 0.0,
+			arrival_gaps_over_100_ms: 0.0,
+			opus_modes: LiveOpusModeHistogram { silk: 0.0, hybrid: 0.0, celt: 0.0 },
+			opus_bandwidths: LiveOpusBandwidthHistogram {
+				narrowband: 0.0,
+				mediumband: 0.0,
+				wideband: 0.0,
+				super_wideband: 0.0,
+				fullband: 0.0,
+			},
+			opus_frame_durations: LiveOpusFrameDurationHistogram {
+				ms2_5: 0.0,
+				ms5: 0.0,
+				ms10: 0.0,
+				ms20: 0.0,
+				ms40: 0.0,
+				ms60: 0.0,
+			},
+			opus_stereo_packets: 0.0,
+			playback_underruns: 0.0,
+			playback_max_queued_samples: 0.0,
+			playback_target_ms: 0.0,
+			silence_stretched_ms: 0.0,
+			silence_dropped_ms: 0.0,
+			mic_frames_sent: 0.0,
+			mic_input_rms: 0.0,
+			mic_processed_rms: 0.0,
+			mic_muted_frames: 0.0,
+			echo_return_loss_enhancement_db: None,
+			mic_discontinuities: 0.0,
+			echo_reference_dropped_samples: 0.0,
+			processing: LiveAudioProcessing {
+				echo_cancellation: false,
+				noise_suppression: false,
+				auto_gain: false,
+			},
+			dump_dropped_samples: 0.0,
+		}
+	}
+}
+
 /// WebRTC peer that captures and processes the microphone itself (echo
 /// cancellation, noise suppression, auto gain) and renders remote Opus audio.
+#[cfg(not(target_os = "android"))]
 #[napi]
 pub struct LiveWebRtcPeer {
 	inner: Arc<LivePeerCore>,
 }
 
+#[cfg(not(target_os = "android"))]
 #[napi]
 impl LiveWebRtcPeer {
 	/// Create an idle peer and register its event, levels, and failure
@@ -371,6 +437,7 @@ impl LiveWebRtcPeer {
 	}
 }
 
+#[cfg(not(target_os = "android"))]
 impl Drop for LiveWebRtcPeer {
 	fn drop(&mut self) {
 		if self.inner.is_closing() {
@@ -384,3 +451,65 @@ impl Drop for LiveWebRtcPeer {
 		}
 	}
 }
+
+
+#[cfg(target_os = "android")]
+#[napi]
+pub struct LiveWebRtcPeer {
+	_private: (),
+}
+
+#[cfg(target_os = "android")]
+#[napi]
+impl LiveWebRtcPeer {
+	/// Create an idle peer. Native WebRTC audio is unavailable on Android/Termux.
+	#[napi(constructor)]
+	pub fn new(
+		on_event: StringCallback,
+		on_levels: LevelsCallback,
+		on_failure: StringCallback,
+		options: Option<LiveWebRtcPeerOptions>,
+	) -> Self {
+		let _ = (on_event, on_levels, on_failure, options);
+		Self { _private: () }
+	}
+
+	/// Start the native media peer. Unsupported on Android/Termux.
+	#[napi]
+	pub async fn create_offer(&self) -> Result<String> {
+		Err(napi::Error::from_reason(UNSUPPORTED))
+	}
+
+	/// Apply the remote SDP answer. Unsupported on Android/Termux.
+	#[napi]
+	pub async fn accept_answer(&self, sdp: String) -> Result<()> {
+		let _ = sdp;
+		Err(napi::Error::from_reason(UNSUPPORTED))
+	}
+
+	/// Wait for the data channel. Unsupported on Android/Termux.
+	#[napi]
+	pub async fn wait_for_open(&self, timeout_ms: Option<u32>) -> Result<()> {
+		let _ = timeout_ms;
+		Err(napi::Error::from_reason(UNSUPPORTED))
+	}
+
+	/// Send silence instead of the microphone while muted.
+	#[napi]
+	pub fn set_muted(&self, muted: bool) {
+		let _ = muted;
+	}
+
+	/// Audio diagnostics for this call.
+	#[napi]
+	pub fn stats(&self) -> LiveAudioStats {
+		LiveAudioStats::empty()
+	}
+
+	/// Close media, the data channel, the peer connection, and speaker playback.
+	#[napi]
+	pub async fn close(&self) {}
+}
+
+#[cfg(target_os = "android")]
+const UNSUPPORTED: &str = "Native LiveWebRtcPeer is unsupported on Android/Termux";
