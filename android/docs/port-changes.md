@@ -72,8 +72,8 @@ auditable on every refresh:
 |---|---|---|---|---|
 | `01-bionic-rust.patch` | 34 | 711 | 123 | 0 |
 | `02-native-ipc.patch` | 8 | 553 | 39 | 0 |
-| `03-termux-api.patch` | 23 | 1958 | 141 | 6 |
-| `04-repo-root.patch` | 9 | 120 | 15 | 0 |
+| `03-termux-api.patch` | 23 | 1986 | 141 | 6 |
+| `04-repo-root.patch` | 9 | 143 | 15 | 0 |
 | `05-android-motion.patch` | 1 | 5 | 1 | 0 |
 | `90-isolation-retained.patch` | 37 | 5035 | 173 | 7 | optional, currently in `disabled-patches/` |
 

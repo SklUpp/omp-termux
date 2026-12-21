@@ -625,10 +625,10 @@ index 8f282c9..243d1a3 100644
  			const programFilesX86 = process.env["ProgramFiles(x86)"] ?? "C:\\Program Files (x86)";
 diff --git a/packages/coding-agent/src/utils/android-helpers.ts b/packages/coding-agent/src/utils/android-helpers.ts
 new file mode 100644
-index 0000000..cfa2f7d
+index 0000000..148f3bd
 --- /dev/null
 +++ b/packages/coding-agent/src/utils/android-helpers.ts
-@@ -0,0 +1,252 @@
+@@ -0,0 +1,258 @@
 +/**
 + * Android/Termux best-effort helpers: wake-lock, notification, OOM-score.
 + * Each operation reports its actual outcome (success/failure) and never logs
@@ -874,7 +874,13 @@ index 0000000..cfa2f7d
 +		} catch (e) {
 +			const msg = e instanceof Error ? e.message.slice(0, 512) : String(e).slice(0, 512);
 +			const code = (e as NodeJS.ErrnoException).code;
-+			if (code === "EACCES" || code === "EPERM" || msg.includes("permission denied")) {
++			const normalized = msg.toLowerCase();
++			if (
++				code === "EACCES" ||
++				code === "EPERM" ||
++				normalized.includes("permission") ||
++				normalized.includes("not permitted")
++			) {
 +				return { ok: false, error: `OOM adjust denied: ${msg.slice(0, 200)}` };
 +			}
 +		}
@@ -1033,10 +1039,10 @@ index a35a356..1182b96 100644
  	}
 diff --git a/packages/coding-agent/test/android-helpers.test.ts b/packages/coding-agent/test/android-helpers.test.ts
 new file mode 100644
-index 0000000..40af647
+index 0000000..b84b015
 --- /dev/null
 +++ b/packages/coding-agent/test/android-helpers.test.ts
-@@ -0,0 +1,179 @@
+@@ -0,0 +1,201 @@
 +/**
 + * Android helper behaviour at the process boundary. Notification tests mock
 + * `Bun.spawn`, so running the suite on a Termux device never posts a real card.
@@ -1183,6 +1189,13 @@ index 0000000..40af647
 +		expect(calls).toEqual([["termux-wake-unlock"]]);
 +	});
 +
++	it("reports code-less Permission denied OOM failure accurately", async () => {
++		vi.spyOn(fs, "writeFile").mockRejectedValue(new Error("Permission denied"));
++		const res = await adjustOomScoreAdj(-500);
++		expect(res.ok).toBe(false);
++		expect(res.error).toContain("OOM adjust denied");
++	});
++
 +	it("OOM adjust reports denial accurately and does not claim success", async () => {
 +		vi.spyOn(fs, "writeFile").mockRejectedValue(
 +			Object.assign(new Error("EACCES: permission denied"), { code: "EACCES" }),
@@ -1201,19 +1214,34 @@ index 0000000..40af647
 +		expect(write).toHaveBeenCalledWith("/proc/self/oom_score_adj", "-1000");
 +	});
 +
-+	it("coalesces concurrent retainAndroidWakeLock holders and releases on flush", async () => {
-+		const calls = mockSpawn();
-+		const releaseA = retainAndroidWakeLock();
-+		const releaseB = retainAndroidWakeLock();
-+		expect(calls).toEqual([["termux-wake-lock"]]);
++	it("coalesces concurrent retainAndroidWakeLock holders and releases after idle grace", async () => {
++		vi.useFakeTimers();
++		try {
++			const calls = mockSpawn();
++			const releaseA = retainAndroidWakeLock();
++			const releaseB = retainAndroidWakeLock();
++			expect(calls).toEqual([["termux-wake-lock"]]);
 +
-+		releaseA();
-+		await flushAndroidWakeLock();
-+		expect(calls).toEqual([["termux-wake-lock"], ["termux-wake-unlock"]]);
++			releaseA();
++			vi.advanceTimersByTime(2100);
++			await Promise.resolve();
++			expect(calls).toEqual([["termux-wake-lock"]]);
 +
-+		releaseB();
-+		await flushAndroidWakeLock();
-+		expect(calls).toEqual([["termux-wake-lock"], ["termux-wake-unlock"]]);
++			releaseB();
++			vi.advanceTimersByTime(2100);
++			await Promise.resolve();
++			await Promise.resolve();
++			expect(calls).toEqual([["termux-wake-lock"], ["termux-wake-unlock"]]);
++		} finally {
++			vi.useRealTimers();
++		}
++	});
++
++	it("reports the real release command failure outcome", async () => {
++		const calls = mockSpawn({ code: 1, stderr: "unlock failed" });
++		const res = await releaseWakeLock();
++		expect(res).toEqual({ ok: false, error: "unlock failed" });
++		expect(calls).toEqual([["termux-wake-unlock"]]);
 +	});
 +});
 diff --git a/packages/coding-agent/test/cli/update-cli.test.ts b/packages/coding-agent/test/cli/update-cli.test.ts
