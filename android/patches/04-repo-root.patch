@@ -209,10 +209,10 @@ index 8ce90f8..4ec5a11 100644
  		...effortField,
  		...schemaFields,
 diff --git a/packages/coding-agent/src/task/worktree.ts b/packages/coding-agent/src/task/worktree.ts
-index c2fb071..195ccec 100644
+index c2fb071..c668e35 100644
 --- a/packages/coding-agent/src/task/worktree.ts
 +++ b/packages/coding-agent/src/task/worktree.ts
-@@ -52,23 +52,54 @@ export interface WorktreeBaseline {
+@@ -52,23 +52,51 @@ export interface WorktreeBaseline {
   * The root of the git work tree holding `cwd`, which isolated tasks copy and
   * merge back into.
   *
@@ -255,10 +255,7 @@ index c2fb071..195ccec 100644
 +		let canonicalTarget: string;
 +		let canonicalResolved: string;
 +		try {
-+			[canonicalTarget, canonicalResolved] = await Promise.all([
-+				fs.realpath(targetPath),
-+				fs.realpath(repoRoot),
-+			]);
++			[canonicalTarget, canonicalResolved] = await Promise.all([fs.realpath(targetPath), fs.realpath(repoRoot)]);
 +		} catch (error) {
 +			const detail = error instanceof Error ? error.message : String(error);
 +			throw new Error(`Explicit repoRoot '${explicitRepoRoot}' could not be resolved: ${detail}`);
@@ -272,7 +269,7 @@ index c2fb071..195ccec 100644
  	// A linked work tree's git dir differs from the common dir; git ignores
  	// `core.bare` there, so only the main git dir can be bare.
  	if (gitDir === commonDir && isGitTrue(await repo.configGet("core.bare"))) {
-@@ -725,8 +756,9 @@ export async function ensureIsolation(
+@@ -725,8 +753,9 @@ export async function ensureIsolation(
  	baseCwd: string,
  	id: string,
  	preferred?: IsoBackendKind,
