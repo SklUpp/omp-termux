@@ -84,7 +84,8 @@ gen() { # name pathspec...
 gen 01-bionic-rust.patch \
 	crates \
 	':(exclude)crates/natives/src/ipc' \
-	':(exclude)crates/pi-natives/src/ipc'
+	':(exclude)crates/pi-natives/src/ipc' \
+	types/assets/index.d.ts
 gen 02-native-ipc.patch \
 	crates/natives/src/ipc \
 	crates/pi-natives/src/ipc \

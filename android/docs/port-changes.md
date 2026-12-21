@@ -70,18 +70,22 @@ auditable on every refresh:
 
 | layer | files | added | removed | new files |
 |---|---|---|---|---|
-| `01-bionic-rust.patch` | 33 | 683 | 123 | 0 |
+| `01-bionic-rust.patch` | 34 | 711 | 123 | 0 |
 | `02-native-ipc.patch` | 8 | 553 | 39 | 0 |
 | `03-termux-api.patch` | 23 | 1958 | 141 | 6 |
-| `04-repo-root.patch` | 9 | 118 | 15 | 0 |
+| `04-repo-root.patch` | 9 | 120 | 15 | 0 |
 | `05-android-motion.patch` | 1 | 5 | 1 | 0 |
 | `90-isolation-retained.patch` | 37 | 5035 | 173 | 7 | optional, currently in `disabled-patches/` |
+
+`01` also declares the runtime prelude `.js`/`.cjs` text assets in
+`types/assets/index.d.ts` so upstream's `pi-ai` typecheck sees them as text
+imports instead of untyped JavaScript modules.
 
 `04` is repoRoot only, and `90` is the diff from the standard result to the
 full tree, so the standard profile stays self-contained: no file in `04` may
 reference a module that only `90` creates.
 
-- Port work in slices `01`..`03`: 64 files. bionic gaps, dropped native
+- Port work in slices `01`..`03`: 65 files. bionic gaps, dropped native
   backends, IPC relocation, Termux:API surfaces, Android platform gating,
   clipboard and browser adaptations, hardlink-to-copy fallbacks, installer and
   overlay scripts.
