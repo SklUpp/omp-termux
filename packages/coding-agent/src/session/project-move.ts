@@ -21,6 +21,7 @@ import {
 import { getDbBusyTimeoutMs } from "@oh-my-pi/pi-utils/env";
 import { CliUsageError } from "@oh-my-pi/pi-utils/cli";
 import { mapWithConcurrencyLimit } from "../task/parallel";
+import { linkOrCopyFile } from "../utils/atomic-file";
 import { CHANGE_BLOBS_DIR, CHANGE_JOURNAL_FILE, LOCAL_ROOT_DIR } from "./artifacts-dir-entries";
 import { readSessionHeaderPrefix, type SessionHeaderPrefix } from "./session-header-id";
 import { parseTerminalBreadcrumb, sessionDirForCwd, sessionDirNamesForCwd } from "./session-paths";
@@ -275,7 +276,7 @@ async function publishEdit(edit: StagedEdit, undo: Undo[]): Promise<void> {
 	}
 	if (edit.file !== edit.target) await requireAbsent(edit.target);
 	// Keep the original name live until the replacement is ready to publish.
-	await fs.promises.link(edit.file, edit.backup);
+	await linkOrCopyFile(edit.file, edit.backup);
 	await fs.promises.rename(edit.next, edit.target);
 	if (edit.file === edit.target) {
 		undo.push(() => fs.promises.rename(edit.backup, edit.file));

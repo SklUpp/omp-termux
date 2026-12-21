@@ -417,6 +417,35 @@ describe("getRepoRoot", () => {
 		await expect(rejection).rejects.toThrow(await fs.realpath(worktree));
 		expect(await fs.realpath(await getRepoRoot(worktree))).toBe(await fs.realpath(worktree));
 	});
+
+	it("resolves an explicit repoRoot relative to cwd and follows a symlinked repository", async () => {
+		const repo = await createGitRepo({ "README.md": "base\n" });
+		const nested = path.join(repo, "packages", "app");
+		await fs.mkdir(nested, { recursive: true });
+		expect(await getRepoRoot(nested, "../..")).toBe(repo);
+		await expect(getRepoRoot(repo, "README.md")).rejects.toThrow("is not a directory");
+		if (isWindows) return;
+		const linkParent = await tmp("repo-root-link");
+		const link = path.join(linkParent, "linked-repo");
+		await fs.symlink(repo, link, "dir");
+		expect(await fs.realpath(await getRepoRoot(link, "."))).toBe(await fs.realpath(repo));
+	});
+
+	it("rejects explicit repoRoot when canonicalization fails or resolves outside the repository", async () => {
+		const repo = await createGitRepo();
+
+		const realpathSpy = vi.spyOn(fs, "realpath").mockRejectedValueOnce(new Error("permission denied"));
+		await expect(getRepoRoot(repo, ".")).rejects.toThrow("could not be resolved");
+		realpathSpy.mockRestore();
+
+		let calls = 0;
+		const mismatchSpy = vi.spyOn(fs, "realpath").mockImplementation((async (input: string | Buffer | URL) => {
+			calls += 1;
+			return calls === 1 ? `${repo}-outside` : path.resolve(String(input));
+		}) as unknown as typeof fs.realpath);
+		await expect(getRepoRoot(repo, ".")).rejects.toThrow("does not match resolved git repository");
+		mismatchSpy.mockRestore();
+	});
 });
 
 describe("detachGitDir", () => {

@@ -268,6 +268,28 @@ describe("task spawn routing", () => {
 		});
 	});
 
+	it("forwards repoRoot to isolated preparation and ignores it for a plain spawn", async () => {
+		useAgent({});
+		const prepare = vi
+			.spyOn(isolationRunner, "prepareIsolationContext")
+			.mockResolvedValue({ repoRoot: "/repo-root" });
+		vi.spyOn(isolationRunner, "runIsolatedSubprocess").mockImplementation(async opts => ({
+			...makeResult(opts.agentId),
+			isolated: true,
+			patchPath: `${opts.artifactsDir}/${opts.agentId}.patch`,
+		}));
+		const isolatedSetup = await setup({ "task.isolation.enabled": true, "task.isolation.apply": false });
+		await isolatedSetup.settle("Scoped", { isolated: true, repoRoot: "../repo" });
+		expect(prepare).toHaveBeenCalledWith(isolatedSetup.session.cwd, "../repo");
+
+		prepare.mockClear();
+		const runSpy = mockRuns();
+		const plainSetup = await setup();
+		await plainSetup.settle("Plain", { repoRoot: "../repo" });
+		expect(runSpy).toHaveBeenCalledTimes(1);
+		expect(prepare).not.toHaveBeenCalled();
+	});
+
 	it.each([
 		["tells the parent an isolated agent cannot be messaged instead of calling it idle", {}, false],
 		// The runner keeps the workspace when captured changes could not be written; the hint must
