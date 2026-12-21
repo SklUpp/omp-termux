@@ -56,7 +56,7 @@ applies the queue in CI. Release workflows apply it again, idempotently, after
 they check out the immutable release tag.
 
 Current port target: upstream oh-my-pi **19.8.6**, commit
-`572fc278366bed7e80ea335390678cb78f1a2de0`. 19.1.0 renamed the crate
+`4428cb0c569f19507cea63d0390d4e2ba7706771`. 19.1.0 renamed the crate
 directories (`pi-natives`/`pi-shell`/`pi-builtins`/`pi-vfs` to
 `natives`/`shell`/`builtins`/`vfs`, packages `omp-*`) and moved the published
 installer to `scripts/install.sh`; the queue and the helper scripts resolve the
@@ -70,10 +70,10 @@ auditable on every refresh:
 
 | layer | files | added | removed | new files |
 |---|---|---|---|---|
-| `01-bionic-rust.patch` | 33 | 685 | 122 | 0 |
-| `02-native-ipc.patch` | 7 | 550 | 38 | 0 |
-| `03-termux-api.patch` | 19 | 1793 | 135 | 5 |
-| `04-repo-root.patch` | 7 | 98 | 12 | 1 |
+| `01-bionic-rust.patch` | 33 | 683 | 123 | 0 |
+| `02-native-ipc.patch` | 8 | 553 | 39 | 0 |
+| `03-termux-api.patch` | 23 | 1958 | 141 | 6 |
+| `04-repo-root.patch` | 9 | 118 | 15 | 0 |
 | `05-android-motion.patch` | 1 | 5 | 1 | 0 |
 | `90-isolation-retained.patch` | 37 | 5035 | 173 | 7 | optional, currently in `disabled-patches/` |
 
@@ -81,11 +81,13 @@ auditable on every refresh:
 full tree, so the standard profile stays self-contained: no file in `04` may
 reference a module that only `90` creates.
 
-- Port work in slices `01`..`03`: 59 files. bionic gaps, dropped native
+- Port work in slices `01`..`03`: 64 files. bionic gaps, dropped native
   backends, IPC relocation, Termux:API surfaces, Android platform gating,
-  clipboard and browser adaptations, installer and overlay scripts.
-- Fork feature in slice `04`: 7 files (`repoRoot` plumbing, see the section
-  below). Upstream has only the internal resolver and baseline field.
+  clipboard and browser adaptations, hardlink-to-copy fallbacks, installer and
+  overlay scripts.
+- Fork feature in slice `04`: 9 files (`repoRoot` plumbing and behavioral
+  worktree/policy/spawn tests, see the section below). Upstream has only the
+  internal resolver and baseline field.
 - Patch `90` is entirely fork feature work: retained workspaces, cold revive,
   deferred integration, `worktree://`, slot leases. Upstream already has
   subagent isolation (`task/isolation-runner.ts`, `task/worktree.ts`,
@@ -254,6 +256,17 @@ target). The dirfd-relative call, `EINTR` retry and errno stay unchanged.
 Bionic declares the `getnameinfo` host length as `size_t`. Thus Android passes
 `buf.len()` as `usize`. Other Unix targets keep `socklen_t`. Address, length
 and behavior do not change.
+
+### 10. Android hardlink publication fallbacks
+
+Android/Termux app storage can deny `link(2)` with `EACCES` (and related
+unsupported-link errno values) even for files in the same directory. This
+broke daemon token publication, atomic moves, project-move backups, and Git
+object publication. The port adds `linkOrCopyFile` /
+`linkOrCopyFileSync` in `utils/atomic-file.ts` and uses exclusive-copy
+fallbacks in the daemon client, `project-move.ts`, and
+`packages/natives/native/vcs.js`. Destination collisions still report
+`EEXIST`/`EISDIR`; only the hardlink mechanism falls back.
 
 ## Android motion default (patch `05`)
 

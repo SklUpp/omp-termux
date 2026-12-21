@@ -213,5 +213,20 @@ if '#[cfg(not(target_os = "android"))]\n\tsystem_audio:' not in read_required(
 ):
     raise SystemExit("overlay verification failed: Android desktop system-audio field gate missing")
 
+for path, markers in (
+    ("packages/coding-agent/src/utils/atomic-file.ts", ("linkOrCopyFile", "EACCES", "COPYFILE_EXCL")),
+    ("packages/coding-agent/src/daemon/client.ts", ("linkOrCopyFile",)),
+    ("packages/coding-agent/src/session/project-move.ts", ("linkOrCopyFile",)),
+    ("packages/natives/native/vcs.js", ("LINK_UNSUPPORTED_CODES", "EACCES", "publishGitObjectFile")),
+    (
+        "packages/coding-agent/test/utils/atomic-file-fallback.test.ts",
+        ("publishes an exclusive copy when link is denied", "moveFileAcrossDevices"),
+    ),
+):
+    source = read_required(path)
+    for marker in markers:
+        if marker not in source:
+            raise SystemExit(f"overlay verification failed: {path} missing Android hardlink fallback marker {marker!r}")
+
 present = sum((ROOT / path).exists() for path in checks)
 print(f"Android overlay verified: {present} gates + browser/update/ipc overlays, version {version}")

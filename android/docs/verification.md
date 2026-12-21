@@ -26,7 +26,10 @@ bun test ./packages/natives/test/ipc.test.ts \
   ./packages/coding-agent/test/utils/clipboard.test.ts \
   ./packages/coding-agent/test/utils/clipboard-osc52.test.ts \
   ./packages/coding-agent/test/slash-commands/copy.test.ts \
-  ./packages/coding-agent/test/generator-android.test.ts
+  ./packages/coding-agent/test/generator-android.test.ts \
+  ./packages/coding-agent/test/utils/atomic-file-fallback.test.ts \
+  ./packages/coding-agent/test/task/worktree.test.ts \
+  ./packages/coding-agent/test/task/structured-subagent.test.ts
 ```
 
 Note: Linux host tests exercise shared relocation and proxy logic; `target_os = "android"` branches require device verification.

@@ -68,8 +68,43 @@ index 1c16e04..3717a1c 100644
  	const ompPath = resolveOmpPath();
  	const manager = ompPath ? await managedInstallName(ompPath) : undefined;
  	if (manager) {
+diff --git a/packages/coding-agent/src/daemon/client.ts b/packages/coding-agent/src/daemon/client.ts
+index cb7f722..02c8998 100644
+--- a/packages/coding-agent/src/daemon/client.ts
++++ b/packages/coding-agent/src/daemon/client.ts
+@@ -25,6 +25,7 @@ import {
+ } from "@oh-my-pi/pi-utils";
+ import { getDotenvProjectDir } from "@oh-my-pi/pi-utils/dotenv-pin";
+ import { resolveCliEntryCmd, resolveWorkerSpawnCmd } from "../subprocess/worker-client";
++import { linkOrCopyFile } from "../utils/atomic-file";
+ import { daemonBuildId } from "./build";
+ import { claimDaemonLaunch, liveHandover } from "./launch";
+ import { canonicalProjectDir, daemonDir, daemonEndpoint, daemonTcpAddress, daemonTokenPath } from "./paths";
+@@ -178,9 +179,10 @@ async function readToken(): Promise<string | undefined> {
+ 
+ /**
+  * Read the token, creating it when absent. The file is published with a hard
+- * link from a private temp file, so a reader never sees it half-written; the
+- * daemon (`server.ts`) creates it with `wx` and may leave it empty briefly,
+- * which is retried here.
++ * link from a private temp file (or an exclusive copy where Android/Termux
++ * denies links), so a reader never sees it half-written; the daemon
++ * (`server.ts`) creates it with `wx` and may leave it empty briefly, which is
++ * retried here.
+  */
+ async function readOrCreateToken(): Promise<string> {
+ 	const tokenPath = daemonTokenPath();
+@@ -193,7 +195,7 @@ async function readOrCreateToken(): Promise<string> {
+ 			const temp = `${tokenPath}.${process.pid}.${crypto.randomUUID()}`;
+ 			await fs.writeFile(temp, token, { mode: 0o600, flag: "wx" });
+ 			try {
+-				await fs.link(temp, tokenPath);
++				await linkOrCopyFile(temp, tokenPath);
+ 				return token;
+ 			} catch (error) {
+ 				if (!isEexist(error)) throw error;
 diff --git a/packages/coding-agent/src/main.ts b/packages/coding-agent/src/main.ts
-index 75f056a..be9474d 100644
+index 85abaf4..bc3e7b7 100644
 --- a/packages/coding-agent/src/main.ts
 +++ b/packages/coding-agent/src/main.ts
 @@ -317,6 +317,12 @@ async function checkForNewVersion(currentVersion: string): Promise<string | unde
@@ -186,6 +221,27 @@ index 19a1730..1154119 100644
 +		void sendAndroidNotification("omp", "Complete").catch(() => {});
  	}
  }
+diff --git a/packages/coding-agent/src/session/project-move.ts b/packages/coding-agent/src/session/project-move.ts
+index 2080c2a..6dd7fe7 100644
+--- a/packages/coding-agent/src/session/project-move.ts
++++ b/packages/coding-agent/src/session/project-move.ts
+@@ -21,6 +21,7 @@ import {
+ import { getDbBusyTimeoutMs } from "@oh-my-pi/pi-utils/env";
+ import { CliUsageError } from "@oh-my-pi/pi-utils/cli";
+ import { mapWithConcurrencyLimit } from "../task/parallel";
++import { linkOrCopyFile } from "../utils/atomic-file";
+ import { CHANGE_BLOBS_DIR, CHANGE_JOURNAL_FILE, LOCAL_ROOT_DIR } from "./artifacts-dir-entries";
+ import { readSessionHeaderPrefix, type SessionHeaderPrefix } from "./session-header-id";
+ import { parseTerminalBreadcrumb, sessionDirForCwd, sessionDirNamesForCwd } from "./session-paths";
+@@ -275,7 +276,7 @@ async function publishEdit(edit: StagedEdit, undo: Undo[]): Promise<void> {
+ 	}
+ 	if (edit.file !== edit.target) await requireAbsent(edit.target);
+ 	// Keep the original name live until the replacement is ready to publish.
+-	await fs.promises.link(edit.file, edit.backup);
++	await linkOrCopyFile(edit.file, edit.backup);
+ 	await fs.promises.rename(edit.next, edit.target);
+ 	if (edit.file === edit.target) {
+ 		undo.push(() => fs.promises.rename(edit.backup, edit.file));
 diff --git a/packages/coding-agent/src/slash-commands/builtin-collaboration.ts b/packages/coding-agent/src/slash-commands/builtin-collaboration.ts
 index 5a4519f..cec8fed 100644
 --- a/packages/coding-agent/src/slash-commands/builtin-collaboration.ts
@@ -567,12 +623,12 @@ index 8f282c9..243d1a3 100644
  		case "win32": {
  			const programFiles = process.env.ProgramFiles ?? "C:\\Program Files";
  			const programFilesX86 = process.env["ProgramFiles(x86)"] ?? "C:\\Program Files (x86)";
-diff --git b/packages/coding-agent/src/utils/android-helpers.ts b/packages/coding-agent/src/utils/android-helpers.ts
+diff --git a/packages/coding-agent/src/utils/android-helpers.ts b/packages/coding-agent/src/utils/android-helpers.ts
 new file mode 100644
-index 0000000..18428b8
+index 0000000..cfa2f7d
 --- /dev/null
 +++ b/packages/coding-agent/src/utils/android-helpers.ts
-@@ -0,0 +1,225 @@
+@@ -0,0 +1,252 @@
 +/**
 + * Android/Termux best-effort helpers: wake-lock, notification, OOM-score.
 + * Each operation reports its actual outcome (success/failure) and never logs
@@ -664,8 +720,51 @@ index 0000000..18428b8
 +
 +let wakeLockRefs = 0;
 +let wakeLockHeld = false;
++let wakeLockAcquireFailed = false;
 +let wakeLockReleaseTimer: Timer | undefined;
++let wakeLockOperation: Promise<void> | undefined;
 +const WAKE_LOCK_IDLE_GRACE_MS = 2000;
++
++function wantedWakeLock(): boolean {
++	return wakeLockRefs > 0 || wakeLockReleaseTimer !== undefined;
++}
++
++function wakeLockNeedsReconcile(): boolean {
++	return wantedWakeLock() ? !wakeLockHeld && !wakeLockAcquireFailed : wakeLockHeld;
++}
++
++function reconcileWakeLock(): Promise<void> {
++	if (!wakeLockOperation) {
++		wakeLockOperation = (async () => {
++			while (wakeLockNeedsReconcile()) {
++				if (wantedWakeLock()) {
++					const outcome = await acquireWakeLock();
++					if (!outcome.ok) {
++						wakeLockAcquireFailed = true;
++						return;
++					}
++					wakeLockHeld = true;
++				} else {
++					wakeLockHeld = false;
++					await releaseWakeLock();
++				}
++			}
++		})().finally(() => {
++			wakeLockOperation = undefined;
++			if (wakeLockNeedsReconcile()) void reconcileWakeLock();
++		});
++	}
++	return wakeLockOperation;
++}
++
++function scheduleWakeLockRelease(): void {
++	if (wakeLockReleaseTimer) return;
++	wakeLockReleaseTimer = setTimeout(() => {
++		wakeLockReleaseTimer = undefined;
++		if (wakeLockRefs === 0) void reconcileWakeLock();
++	}, WAKE_LOCK_IDLE_GRACE_MS);
++	wakeLockReleaseTimer.unref?.();
++}
 +
 +/**
 + * Hold a Termux CPU wake lock across active agent runs.
@@ -679,26 +778,15 @@ index 0000000..18428b8
 +		wakeLockReleaseTimer = undefined;
 +	}
 +	wakeLockRefs += 1;
-+	if (wakeLockRefs === 1 && !wakeLockHeld) {
-+		wakeLockHeld = true;
-+		void acquireWakeLock().then(res => {
-+			if (!res.ok) wakeLockHeld = false;
-+		});
-+	}
++	wakeLockAcquireFailed = false;
++	void reconcileWakeLock();
 +	let released = false;
 +	return () => {
 +		if (released) return;
 +		released = true;
 +		wakeLockRefs = Math.max(0, wakeLockRefs - 1);
-+		if (wakeLockRefs === 0 && wakeLockHeld && !wakeLockReleaseTimer) {
-+			wakeLockReleaseTimer = setTimeout(() => {
-+				wakeLockReleaseTimer = undefined;
-+				if (wakeLockRefs === 0 && wakeLockHeld) {
-+					wakeLockHeld = false;
-+					void releaseWakeLock();
-+				}
-+			}, WAKE_LOCK_IDLE_GRACE_MS);
-+			wakeLockReleaseTimer.unref?.();
++		if (wakeLockRefs === 0 && (wakeLockHeld || wakeLockOperation)) {
++			scheduleWakeLockRelease();
 +		}
 +	};
 +}
@@ -710,9 +798,8 @@ index 0000000..18428b8
 +		wakeLockReleaseTimer = undefined;
 +	}
 +	wakeLockRefs = 0;
-+	if (!wakeLockHeld) return;
-+	wakeLockHeld = false;
-+	await releaseWakeLock();
++	wakeLockAcquireFailed = false;
++	await reconcileWakeLock();
 +}
 +
 +/**
@@ -782,22 +869,75 @@ index 0000000..18428b8
 +	for (const p of candidates) {
 +		try {
 +			await fs.writeFile(p, String(clamped));
-+			// Verify write succeeded by reading back
 +			const readBack = (await fs.readFile(p, "utf8")).trim();
-+			if (String(clamped) === readBack || (p.endsWith("oom_adj") && String(clamped) === readBack)) {
-+				return { ok: true };
-+			}
-+			// If readback mismatch, continue to next candidate but report failure at end
++			if (String(clamped) === readBack) return { ok: true };
 +		} catch (e) {
 +			const msg = e instanceof Error ? e.message.slice(0, 512) : String(e).slice(0, 512);
-+			// Permission denied must be reported, not claimed as success
-+			if (msg.includes("EACCES") || msg.includes("EPERM") || msg.includes("permission")) {
++			const code = (e as NodeJS.ErrnoException).code;
++			if (code === "EACCES" || code === "EPERM" || msg.includes("permission denied")) {
 +				return { ok: false, error: `OOM adjust denied: ${msg.slice(0, 200)}` };
 +			}
 +		}
 +	}
 +	return { ok: false, error: "OOM adjust not available or denied" };
 +}
+diff --git a/packages/coding-agent/src/utils/atomic-file.ts b/packages/coding-agent/src/utils/atomic-file.ts
+index d0f30b5..23a899d 100644
+--- a/packages/coding-agent/src/utils/atomic-file.ts
++++ b/packages/coding-agent/src/utils/atomic-file.ts
+@@ -5,6 +5,43 @@ const RENAME_RETRY_BUDGET_MS = 2_000;
+ const RENAME_RETRY_INITIAL_MS = 5;
+ const RENAME_RETRY_MAX_MS = 100;
+ 
++/**
++ * Filesystems without usable hard links (notably Android/Termux app storage)
++ * deny `link(2)` with EACCES/EPERM/ENOTSUP. Publishing can fall back to a copy
++ * with exclusive creation; real destination collisions stay errors.
++ */
++function isLinkUnsupported(error: unknown): boolean {
++	return (
++		hasFsCode(error, "EACCES") ||
++		hasFsCode(error, "EPERM") ||
++		hasFsCode(error, "ENOTSUP") ||
++		hasFsCode(error, "EOPNOTSUPP") ||
++		hasFsCode(error, "ENOSYS") ||
++		hasFsCode(error, "EXDEV") ||
++		hasFsCode(error, "EMLINK")
++	);
++}
++
++/** Publish `source` as `destination` by hard link, or by an exclusive copy when linking is unsupported. */
++export async function linkOrCopyFile(source: string, destination: string): Promise<void> {
++	try {
++		await fs.promises.link(source, destination);
++	} catch (error) {
++		if (!isLinkUnsupported(error)) throw error;
++		await fs.promises.copyFile(source, destination, fs.constants.COPYFILE_EXCL);
++	}
++}
++
++/** Synchronous counterpart of {@link linkOrCopyFile}. */
++export function linkOrCopyFileSync(source: string, destination: string): void {
++	try {
++		fs.linkSync(source, destination);
++	} catch (error) {
++		if (!isLinkUnsupported(error)) throw error;
++		fs.copyFileSync(source, destination, fs.constants.COPYFILE_EXCL);
++	}
++}
++
+ /**
+  * Publish a staged sibling file atomically, preserving an existing destination
+  * across Windows `EPERM`/`EEXIST` replacement failures and retrying Windows
+@@ -160,7 +197,7 @@ export async function moveFileAcrossDevices(source: string, destination: string)
+ 			} finally {
+ 				fs.closeSync(fd);
+ 			}
+-			fs.linkSync(staging, destination);
++			linkOrCopyFileSync(staging, destination);
+ 			try {
+ 				fs.unlinkSync(source);
+ 			} catch (error) {
 diff --git a/packages/coding-agent/src/utils/clipboard.ts b/packages/coding-agent/src/utils/clipboard.ts
 index a35a356..1182b96 100644
 --- a/packages/coding-agent/src/utils/clipboard.ts
@@ -891,17 +1031,18 @@ index a35a356..1182b96 100644
  	} finally {
  		releaseWrite?.();
  	}
-diff --git b/packages/coding-agent/test/android-helpers.test.ts b/packages/coding-agent/test/android-helpers.test.ts
+diff --git a/packages/coding-agent/test/android-helpers.test.ts b/packages/coding-agent/test/android-helpers.test.ts
 new file mode 100644
-index 0000000..c81775e
+index 0000000..40af647
 --- /dev/null
 +++ b/packages/coding-agent/test/android-helpers.test.ts
-@@ -0,0 +1,165 @@
+@@ -0,0 +1,179 @@
 +/**
 + * Android helper behaviour at the process boundary. Notification tests mock
 + * `Bun.spawn`, so running the suite on a Termux device never posts a real card.
 + */
 +import { afterEach, describe, expect, it, vi } from "bun:test";
++import * as fs from "node:fs/promises";
 +import {
 +	acquireWakeLock,
 +	adjustOomScoreAdj,
@@ -917,7 +1058,8 @@ index 0000000..c81775e
 +const originalTermuxVersion = process.env.TERMUX_VERSION;
 +const originalPiNotifications = process.env.PI_NOTIFICATIONS;
 +
-+afterEach(() => {
++afterEach(async () => {
++	await flushAndroidWakeLock();
 +	vi.restoreAllMocks();
 +	restoreEnv("TERMUX_VERSION", originalTermuxVersion);
 +	restoreEnv("PI_NOTIFICATIONS", originalPiNotifications);
@@ -1027,30 +1169,42 @@ index 0000000..c81775e
 +});
 +
 +describe("android helpers: wake-lock and OOM", () => {
-+	it("wake-lock reports the real outcome without claiming success", async () => {
++	it("reports the real wake-lock command outcome without spawning a real helper when mocked", async () => {
++		const calls = mockSpawn({ code: 1, stderr: "command missing" });
 +		const res = await acquireWakeLock();
-+		expect(typeof res.ok).toBe("boolean");
-+		if (!res.ok) expect(res.error).toBeDefined();
-+		if (res.error) expect(res.error).not.toContain("ghp_");
++		expect(res).toEqual({ ok: false, error: "command missing" });
++		expect(calls).toEqual([["termux-wake-lock"]]);
 +	});
 +
-+	it("release reports the real outcome", async () => {
++	it("reports the real release command outcome", async () => {
++		const calls = mockSpawn();
 +		const res = await releaseWakeLock();
-+		expect(typeof res.ok).toBe("boolean");
++		expect(res).toEqual({ ok: true });
++		expect(calls).toEqual([["termux-wake-unlock"]]);
 +	});
 +
 +	it("OOM adjust reports denial accurately and does not claim success", async () => {
++		vi.spyOn(fs, "writeFile").mockRejectedValue(
++			Object.assign(new Error("EACCES: permission denied"), { code: "EACCES" }),
++		);
 +		const res = await adjustOomScoreAdj(-500);
-+		expect(typeof res.ok).toBe("boolean");
-+		if (!res.ok) expect(res.error).toBeDefined();
-+		if (res.error) expect(res.error).not.toContain("ghp_");
++		expect(res.ok).toBe(false);
++		expect(res.error).toContain("OOM adjust denied");
++		expect(res.error).not.toContain("ghp_");
++	});
++
++	it("clamps OOM score before writing and confirms via read-back", async () => {
++		const write = vi.spyOn(fs, "writeFile").mockResolvedValue();
++		vi.spyOn(fs, "readFile").mockResolvedValue("-1000" as never);
++		const res = await adjustOomScoreAdj(-5000);
++		expect(res).toEqual({ ok: true });
++		expect(write).toHaveBeenCalledWith("/proc/self/oom_score_adj", "-1000");
 +	});
 +
 +	it("coalesces concurrent retainAndroidWakeLock holders and releases on flush", async () => {
 +		const calls = mockSpawn();
 +		const releaseA = retainAndroidWakeLock();
 +		const releaseB = retainAndroidWakeLock();
-+		await Promise.resolve();
 +		expect(calls).toEqual([["termux-wake-lock"]]);
 +
 +		releaseA();
@@ -1222,7 +1376,7 @@ index 98ca39a..a2dc6d1 100644
 +		error: error instanceof Error ? error.message : String(error),
 +	});
 +}
-diff --git b/packages/coding-agent/test/generator-android.test.ts b/packages/coding-agent/test/generator-android.test.ts
+diff --git a/packages/coding-agent/test/generator-android.test.ts b/packages/coding-agent/test/generator-android.test.ts
 new file mode 100644
 index 0000000..b27275e
 --- /dev/null
@@ -1457,7 +1611,7 @@ index 7763b5f..da6241d 100644
  	it("creates and copies the session's local:// directory with /copy local", async () => {
  		using tempDir = TempDir.createSync("pi-copy-local-");
  		const localRoot = path.join(tempDir.path(), "session", "local");
-diff --git b/packages/coding-agent/test/termux-notifications.test.ts b/packages/coding-agent/test/termux-notifications.test.ts
+diff --git a/packages/coding-agent/test/termux-notifications.test.ts b/packages/coding-agent/test/termux-notifications.test.ts
 new file mode 100644
 index 0000000..b56d3da
 --- /dev/null
@@ -1964,7 +2118,7 @@ index 0000000..b56d3da
 +		expect(calls).toEqual([["termux-notification-remove", statusId]]);
 +	});
 +});
-diff --git b/packages/coding-agent/test/tools/browser-android-chromium.test.ts b/packages/coding-agent/test/tools/browser-android-chromium.test.ts
+diff --git a/packages/coding-agent/test/tools/browser-android-chromium.test.ts b/packages/coding-agent/test/tools/browser-android-chromium.test.ts
 new file mode 100644
 index 0000000..7720ed1
 --- /dev/null
@@ -2119,6 +2273,90 @@ index 0000000..7720ed1
 +
 +		expect(result.exitCode).not.toBe(0);
 +		expect(result.stderr).toContain("not a working Chromium executable");
++	});
++});
+diff --git a/packages/coding-agent/test/utils/atomic-file-fallback.test.ts b/packages/coding-agent/test/utils/atomic-file-fallback.test.ts
+new file mode 100644
+index 0000000..27beaf4
+--- /dev/null
++++ b/packages/coding-agent/test/utils/atomic-file-fallback.test.ts
+@@ -0,0 +1,78 @@
++import { afterEach, describe, expect, it, vi } from "bun:test";
++import * as fs from "node:fs";
++import * as os from "node:os";
++import * as path from "node:path";
++import { linkOrCopyFile, linkOrCopyFileSync, moveFileAcrossDevices } from "@oh-my-pi/pi-coding-agent/utils/atomic-file";
++
++const dirs: string[] = [];
++
++async function makeDir(): Promise<string> {
++	const dir = await fs.promises.mkdtemp(path.join(os.tmpdir(), "omp-link-fallback-"));
++	dirs.push(dir);
++	return dir;
++}
++
++function fsError(code: string, message: string): NodeJS.ErrnoException {
++	return Object.assign(new Error(`${code}: ${message}`), { code });
++}
++
++afterEach(async () => {
++	vi.restoreAllMocks();
++	await Promise.all(dirs.splice(0).map(dir => fs.promises.rm(dir, { recursive: true, force: true })));
++});
++
++describe("Android hardlink fallbacks", () => {
++	it("publishes an exclusive copy when link is denied", async () => {
++		const dir = await makeDir();
++		const source = path.join(dir, "source");
++		const destination = path.join(dir, "destination");
++		await fs.promises.writeFile(source, "token");
++		vi.spyOn(fs.promises, "link").mockRejectedValueOnce(fsError("EACCES", "permission denied"));
++
++		await linkOrCopyFile(source, destination);
++
++		expect(await fs.promises.readFile(destination, "utf8")).toBe("token");
++	});
++
++	it("keeps an existing destination as a collision when link is denied", async () => {
++		const dir = await makeDir();
++		const source = path.join(dir, "source");
++		const destination = path.join(dir, "destination");
++		await fs.promises.writeFile(source, "new");
++		await fs.promises.writeFile(destination, "existing");
++		vi.spyOn(fs.promises, "link").mockRejectedValueOnce(fsError("EACCES", "permission denied"));
++
++		await expect(linkOrCopyFile(source, destination)).rejects.toMatchObject({ code: "EEXIST" });
++		expect(await fs.promises.readFile(destination, "utf8")).toBe("existing");
++	});
++
++	it("falls back to a synchronous copy when link is denied", async () => {
++		const dir = await makeDir();
++		const source = path.join(dir, "source");
++		const destination = path.join(dir, "destination");
++		await fs.promises.writeFile(source, "sync");
++		vi.spyOn(fs, "linkSync").mockImplementationOnce(() => {
++			throw fsError("EPERM", "operation not permitted");
++		});
++
++		linkOrCopyFileSync(source, destination);
++
++		expect(await fs.promises.readFile(destination, "utf8")).toBe("sync");
++	});
++
++	it("moves a file with exclusive-copy publication when link is denied", async () => {
++		const dir = await makeDir();
++		const source = path.join(dir, "source");
++		const destination = path.join(dir, "destination");
++		await fs.promises.writeFile(source, "move-me");
++		vi.spyOn(fs, "linkSync").mockImplementationOnce(() => {
++			throw fsError("EACCES", "permission denied");
++		});
++
++		await moveFileAcrossDevices(source, destination);
++
++		expect(fs.existsSync(source)).toBe(false);
++		expect(await fs.promises.readFile(destination, "utf8")).toBe("move-me");
++		expect((await fs.promises.readdir(dir)).sort()).toEqual(["destination"]);
 +	});
 +});
 diff --git a/packages/coding-agent/test/utils/clipboard-osc52.test.ts b/packages/coding-agent/test/utils/clipboard-osc52.test.ts

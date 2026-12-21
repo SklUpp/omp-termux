@@ -361,32 +361,36 @@ index 65e2422..f5e99f7 100644
  ashpd = { version = "=0.13.13", default-features = false, features = ["remote_desktop", "screencast", "tokio"] }
  atspi = { version = "=0.30.0", default-features = false, features = ["proxies", "tokio", "wrappers", "zbus"] }
 diff --git a/crates/natives/src/audio.rs b/crates/natives/src/audio.rs
-index d5b624b..fa28256 100644
+index 5684c19..5296977 100644
 --- a/crates/natives/src/audio.rs
 +++ b/crates/natives/src/audio.rs
-@@ -4,32 +4,46 @@
+@@ -4,28 +4,41 @@
  //! lives in `omp_voice::audio`; these classes adapt its mono `f32` contract to
  //! TypeScript callbacks and `Float32Array` buffers.
  
 +#[cfg(not(target_os = "android"))]
- use std::sync::{Arc, LazyLock, mpsc};
+ use std::sync::Arc;
  
  use napi::{
 -	Env, Error,
 -	bindgen_prelude::{Float32Array, PromiseRaw, Result},
+-	threadsafe_function::{ThreadsafeFunction, ThreadsafeFunctionCallMode, UnknownReturnValue},
 +	Error,
 +	bindgen_prelude::{Float32Array, Result},
- 	threadsafe_function::{ThreadsafeFunction, ThreadsafeFunctionCallMode, UnknownReturnValue},
- };
++	threadsafe_function::{ThreadsafeFunction, UnknownReturnValue},
++};
 +#[cfg(not(target_os = "android"))]
 +use napi::{
 +	Env,
 +	bindgen_prelude::PromiseRaw,
-+};
++	threadsafe_function::ThreadsafeFunctionCallMode,
+ };
  use napi_derive::napi;
 +#[cfg(not(target_os = "android"))]
  use omp_voice::{
- 	audio::{CaptureOptions, CaptureStream, PlaybackState, PlaybackStream},
+ 	audio::{
+ 		CaptureOpened, CaptureOptions, CaptureStream, PlaybackState, PlaybackStream, open_capture,
+ 	},
  	device,
  };
 +#[cfg(not(target_os = "android"))]
@@ -405,31 +409,7 @@ index d5b624b..fa28256 100644
  /// The JS audio callback, shared with the capture closure so that cancelling
  /// an open releases it while the OS still holds the device start.
  type CallbackSlot = Arc<Mutex<Option<CaptureCallback>>>;
- 
-+#[cfg(not(target_os = "android"))]
- type OpenResult = std::result::Result<CaptureStream, String>;
- 
-+#[cfg(not(target_os = "android"))]
- struct OpenRequest {
- 	sample_rate: u32,
- 	options:     CaptureOptions,
-@@ -38,6 +52,7 @@ struct OpenRequest {
- 	done:        oneshot::Sender<OpenResult>,
- }
- 
-+#[cfg(not(target_os = "android"))]
- /// One thread opens every microphone in turn. The OS can hold a capture start
- /// indefinitely (macOS does while a microphone permission prompt is
- /// unanswered); such an open holds this thread alone, and later opens queue
-@@ -57,6 +72,7 @@ static OPENER: LazyLock<std::result::Result<mpsc::Sender<OpenRequest>, String>>
- 			.map_err(|error| format!("Failed to start the microphone opener: {error}"))
- 	});
- 
-+#[cfg(not(target_os = "android"))]
- fn open_requested(request: OpenRequest) {
- 	let OpenRequest { sample_rate, options, callback, cancelled, done } = request;
- 	if cancelled.is_cancelled() {
-@@ -95,6 +111,7 @@ pub struct AudioDevice {
+@@ -43,6 +56,7 @@ pub struct AudioDevice {
  	pub is_default: bool,
  }
  
@@ -437,7 +417,7 @@ index d5b624b..fa28256 100644
  impl From<device::AudioDevice> for AudioDevice {
  	fn from(device: device::AudioDevice) -> Self {
  		Self { id: device.id, name: device.name, is_default: device.is_default }
-@@ -114,15 +131,22 @@ pub struct AudioDevices {
+@@ -62,15 +76,22 @@ pub struct AudioDevices {
  /// `AudioCapture.open`'s `deviceId` and `LiveWebRtcPeer`'s `outputDeviceId`.
  #[napi]
  pub fn list_audio_devices() -> Result<AudioDevices> {
@@ -469,7 +449,7 @@ index d5b624b..fa28256 100644
  }
  
  /// Options for `AudioCapture.open`.
-@@ -134,11 +158,19 @@ pub struct AudioCaptureOptions {
+@@ -82,11 +103,19 @@ pub struct AudioCaptureOptions {
  }
  
  /// Microphone capture converted to mono `f32` at the requested sample rate.
@@ -489,7 +469,7 @@ index d5b624b..fa28256 100644
  #[napi]
  impl AudioCapture {
  	/// Start opening a microphone (`options.deviceId`, else the system
-@@ -186,6 +218,7 @@ impl AudioCapture {
+@@ -139,6 +168,7 @@ impl AudioCapture {
  	}
  }
  
@@ -497,8 +477,8 @@ index d5b624b..fa28256 100644
  /// A microphone open in progress, from [`AudioCapture::open`].
  #[napi]
  pub struct AudioCaptureOpening {
-@@ -194,6 +227,14 @@ pub struct AudioCaptureOpening {
- 	opened:    Mutex<Option<oneshot::Receiver<OpenResult>>>,
+@@ -147,6 +177,14 @@ pub struct AudioCaptureOpening {
+ 	opened:    Mutex<Option<oneshot::Receiver<CaptureOpened<()>>>>,
  }
  
 +#[cfg(target_os = "android")]
@@ -512,7 +492,7 @@ index d5b624b..fa28256 100644
  #[napi]
  impl AudioCaptureOpening {
  	/// Wait for the microphone. Rejects with an `AbortError` once `cancel()`
-@@ -243,13 +284,58 @@ impl AudioCaptureOpening {
+@@ -196,13 +234,58 @@ impl AudioCaptureOpening {
  	}
  }
  
@@ -571,7 +551,7 @@ index d5b624b..fa28256 100644
  #[napi]
  impl AudioPlayback {
  	/// Open the default speaker at the requested logical sample rate.
-@@ -275,7 +361,8 @@ impl AudioPlayback {
+@@ -228,7 +311,8 @@ impl AudioPlayback {
  			.map_err(napi::Error::from_reason)
  	}
  
@@ -581,7 +561,7 @@ index d5b624b..fa28256 100644
  	#[napi]
  	pub fn set_gain(&self, gain: f64) -> Result<()> {
  		let stream = self.stream.lock();
-@@ -316,3 +403,42 @@ impl AudioPlayback {
+@@ -269,3 +353,42 @@ impl AudioPlayback {
  		Ok(())
  	}
  }

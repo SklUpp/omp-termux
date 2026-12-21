@@ -126,7 +126,6 @@ jobs:
           for t in \
             ./packages/coding-agent/test/android-helpers.test.ts \
             ./packages/coding-agent/test/generator-android.test.ts \
-            ./packages/coding-agent/test/repo-root-isolation.test.ts \
             ./packages/coding-agent/test/custom-controller-termux.test.ts \
             ./packages/coding-agent/test/custom-service-termux.test.ts \
             ./packages/coding-agent/test/custom-service-extended.test.ts \
@@ -156,6 +155,13 @@ jobs:
             ./packages/coding-agent/test/utils/clipboard.test.ts \
             ./packages/coding-agent/test/utils/clipboard-osc52.test.ts \
             ./packages/coding-agent/test/slash-commands/copy.test.ts
+      - name: Run Android repoRoot and hardlink fallback tests
+        shell: bash
+        run: |
+          bun test \
+            ./packages/coding-agent/test/utils/atomic-file-fallback.test.ts \
+            ./packages/coding-agent/test/task/worktree.test.ts \
+            ./packages/coding-agent/test/task/structured-subagent.test.ts
       # Required: the Android memory-hint widening must keep its fallible
       # procfs/cgroup reads — MemAvailable when available, physical RAM only
       # when /proc/meminfo itself is unreadable, cgroup limits when readable.

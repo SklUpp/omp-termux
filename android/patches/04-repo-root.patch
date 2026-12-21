@@ -58,7 +58,7 @@ index 9d6c619..ef62266 100644
  
  /** Fingerprint of a captured delta, used to skip re-committing an unchanged workspace on release. */
 diff --git a/packages/coding-agent/src/task/structured-subagent.ts b/packages/coding-agent/src/task/structured-subagent.ts
-index aab0473..2704622 100644
+index aab0473..bd0eb54 100644
 --- a/packages/coding-agent/src/task/structured-subagent.ts
 +++ b/packages/coding-agent/src/task/structured-subagent.ts
 @@ -116,6 +116,7 @@ export interface StructuredSubagentIsolationControls {
@@ -77,19 +77,19 @@ index aab0473..2704622 100644
  	mergeMode: "patch" | "branch";
  	applyChanges: boolean;
  	enableLsp: boolean;
-@@ -348,7 +350,10 @@ function assertPlanControlsAllowed(request: StructuredSubagentRequest, planMode:
+@@ -346,10 +348,7 @@ function assertPlanControlsAllowed(request: StructuredSubagentRequest, planMode:
+ 		throw new StructuredSubagentError("preflight", "Eval-defined tools are unavailable in plan mode.");
+ 	}
  	const isolation = request.isolation;
- 	if (
- 		isolation &&
+-	if (
+-		isolation &&
 -		(Object.hasOwn(isolation, "requested") || Object.hasOwn(isolation, "apply") || Object.hasOwn(isolation, "merge"))
-+		(Object.hasOwn(isolation, "requested") ||
-+			Object.hasOwn(isolation, "apply") ||
-+			Object.hasOwn(isolation, "merge") ||
-+			(isolation.requested === true && Object.hasOwn(isolation, "repoRoot")))
- 	) {
+-	) {
++	if (isolation && Object.keys(isolation).length > 0) {
  		throw new StructuredSubagentError(
  			"preflight",
-@@ -635,6 +640,7 @@ export async function resolveEffectiveSubagentPolicy(
+ 			"Subagent isolation, apply, and merge controls are unavailable in plan mode.",
+@@ -635,6 +634,7 @@ export async function resolveEffectiveSubagentPolicy(
  		schema,
  		planMode,
  		isIsolated,
@@ -97,7 +97,7 @@ index aab0473..2704622 100644
  		mergeMode: request.isolation?.merge ?? cfgTaskIsolationMerge.get(request.session.settings),
  		applyChanges:
  			request.isolation?.apply ??
-@@ -1108,7 +1114,7 @@ export async function runStructuredSubagent(request: StructuredSubagentRequest):
+@@ -1108,7 +1108,7 @@ export async function runStructuredSubagent(request: StructuredSubagentRequest):
  		let isolationContext: IsolationContext | null = null;
  		if (policy.isIsolated) {
  			try {
@@ -209,10 +209,10 @@ index 8ce90f8..4ec5a11 100644
  		...effortField,
  		...schemaFields,
 diff --git a/packages/coding-agent/src/task/worktree.ts b/packages/coding-agent/src/task/worktree.ts
-index c2fb071..89bd074 100644
+index c2fb071..a5dc854 100644
 --- a/packages/coding-agent/src/task/worktree.ts
 +++ b/packages/coding-agent/src/task/worktree.ts
-@@ -52,23 +52,41 @@ export interface WorktreeBaseline {
+@@ -52,23 +52,47 @@ export interface WorktreeBaseline {
   * The root of the git work tree holding `cwd`, which isolated tasks copy and
   * merge back into.
   *
@@ -248,8 +248,14 @@ index c2fb071..89bd074 100644
 +	}
  	const { repoRoot, gitDir, commonDir } = repo.info();
 +	if (explicitRepoRoot) {
-+		const canonicalTarget = path.resolve(targetPath);
-+		const canonicalResolved = path.resolve(repoRoot);
++		const targetStat = await fs.stat(targetPath);
++		if (!targetStat.isDirectory()) {
++			throw new Error(`Explicit repoRoot '${explicitRepoRoot}' is not a directory.`);
++		}
++		const [canonicalTarget, canonicalResolved] = await Promise.all([
++			fs.realpath(targetPath).catch(() => path.resolve(targetPath)),
++			fs.realpath(repoRoot).catch(() => path.resolve(repoRoot)),
++		]);
 +		if (canonicalTarget !== canonicalResolved && !canonicalTarget.startsWith(canonicalResolved + path.sep)) {
 +			throw new Error(
 +				`Explicit repoRoot '${explicitRepoRoot}' does not match resolved git repository '${repoRoot}'.`,
@@ -259,7 +265,7 @@ index c2fb071..89bd074 100644
  	// A linked work tree's git dir differs from the common dir; git ignores
  	// `core.bare` there, so only the main git dir can be bare.
  	if (gitDir === commonDir && isGitTrue(await repo.configGet("core.bare"))) {
-@@ -725,8 +743,9 @@ export async function ensureIsolation(
+@@ -725,8 +749,9 @@ export async function ensureIsolation(
  	baseCwd: string,
  	id: string,
  	preferred?: IsoBackendKind,
@@ -270,45 +276,89 @@ index c2fb071..89bd074 100644
  	const sourceCommonDir = vcs.requireGit(repoRoot).info().commonDir;
  	const baseDir = taskIsolationBaseDir(repoRoot, id);
  	const mergedDir = path.join(baseDir, TASK_ISOLATION_MOUNT_DIR);
-diff --git b/packages/coding-agent/test/repo-root-isolation.test.ts b/packages/coding-agent/test/repo-root-isolation.test.ts
-new file mode 100644
-index 0000000..c71b3bd
---- /dev/null
-+++ b/packages/coding-agent/test/repo-root-isolation.test.ts
-@@ -0,0 +1,36 @@
-+import { describe, expect, it } from "bun:test";
-+import * as fs from "node:fs";
-+import * as path from "node:path";
+diff --git a/packages/coding-agent/test/task/structured-subagent.test.ts b/packages/coding-agent/test/task/structured-subagent.test.ts
+index 14fc027..fc599ee 100644
+--- a/packages/coding-agent/test/task/structured-subagent.test.ts
++++ b/packages/coding-agent/test/task/structured-subagent.test.ts
+@@ -364,6 +364,26 @@ describe("structured subagent policy", () => {
+ 		expect(discover).not.toHaveBeenCalled();
+ 	});
+ 
++	it("keeps explicit repoRoot only for isolated policy", async () => {
++		const isolatedPolicy = await resolvePolicy({
++			session: { config: { "task.isolation.enabled": true } },
++			call: { isolation: { requested: true, repoRoot: "/work/repo" } },
++		});
++		expect(isolatedPolicy).toMatchObject({ isIsolated: true, repoRoot: "/work/repo" });
 +
-+describe("repoRoot is only required for isolated runs", () => {
-+	const structuredPath = path.resolve(import.meta.dir, "../src/task/structured-subagent.ts");
-+	const taskIndexPath = path.resolve(import.meta.dir, "../src/task/index.ts");
-+
-+	it("does not force isolation when repoRoot is supplied alone", async () => {
-+		const content = await fs.promises.readFile(structuredPath, "utf8");
-+		expect(content).toContain("const isIsolated = request.isolation?.requested === true;");
-+		expect(content).not.toContain("Explicit repoRoot requires isolation");
++		const plainPolicy = await resolvePolicy({ call: { isolation: { repoRoot: "/work/repo" } } });
++		expect(plainPolicy).toMatchObject({ isIsolated: false, repoRoot: undefined });
 +	});
 +
-+	it("task spawn preserves optional repoRoot", async () => {
-+		const content = await fs.promises.readFile(taskIndexPath, "utf8");
-+		expect(content).toContain("repoRoot");
-+		expect(content).toContain("spawn.repoRoot = item.repoRoot");
++	it("rejects an explicit repoRoot-only isolation object in plan mode", async () => {
++		await expect(
++			resolvePolicy({
++				session: { planMode: true },
++				call: { isolation: { repoRoot: "/work/repo" } },
++			}),
++		).rejects.toThrow("isolation, apply, and merge controls are unavailable in plan mode");
 +	});
 +
-+	it("accepts repoRoot when isolation is omitted", () => {
-+		function isRepoRootShapeValid(requested: boolean | undefined, repoRoot: string | undefined): string | undefined {
-+			return requested === false && repoRoot !== undefined ? "invalid" : undefined;
-+		}
-+		expect(isRepoRootShapeValid(undefined, "/tmp/repo")).toBeUndefined();
-+		expect(isRepoRootShapeValid(true, "/tmp/repo")).toBeUndefined();
-+		expect(isRepoRootShapeValid(undefined, undefined)).toBeUndefined();
+ 	it("reloads project task, retry, and service-tier policy before each launch", async () => {
+ 		await using live = await liveSettings("task:\n  enableEffort: true\nretry:\n  modelFallback: true\n");
+ 		await Bun.write(
+diff --git a/packages/coding-agent/test/task/task-spawn.test.ts b/packages/coding-agent/test/task/task-spawn.test.ts
+index 2ed4ec6..197968d 100644
+--- a/packages/coding-agent/test/task/task-spawn.test.ts
++++ b/packages/coding-agent/test/task/task-spawn.test.ts
+@@ -268,6 +268,26 @@ describe("task spawn routing", () => {
+ 		});
+ 	});
+ 
++	it("forwards repoRoot to isolated preparation and ignores it for a plain spawn", async () => {
++		useAgent({});
++		const prepare = vi.spyOn(isolationRunner, "prepareIsolationContext").mockResolvedValue({ repoRoot: "/repo-root" });
++		vi.spyOn(isolationRunner, "runIsolatedSubprocess").mockImplementation(async opts => ({
++			...makeResult(opts.agentId),
++			isolated: true,
++			patchPath: `${opts.artifactsDir}/${opts.agentId}.patch`,
++		}));
++		const isolatedSetup = await setup({ "task.isolation.enabled": true, "task.isolation.apply": false });
++		await isolatedSetup.settle("Scoped", { isolated: true, repoRoot: "../repo" });
++		expect(prepare).toHaveBeenCalledWith(isolatedSetup.session.cwd, "../repo");
++
++		prepare.mockClear();
++		const runSpy = mockRuns();
++		const plainSetup = await setup();
++		await plainSetup.settle("Plain", { repoRoot: "../repo" });
++		expect(runSpy).toHaveBeenCalledTimes(1);
++		expect(prepare).not.toHaveBeenCalled();
 +	});
 +
-+	it("getRepoRoot validates explicit root for isolated execution", async () => {
-+		const worktreePath = path.resolve(import.meta.dir, "../src/task/worktree.ts");
-+		const content = await fs.promises.readFile(worktreePath, "utf8");
-+		expect(content).toContain("getRepoRoot");
-+		expect(content).toContain("Explicit repoRoot");
+ 	it.each([
+ 		["tells the parent an isolated agent cannot be messaged instead of calling it idle", {}, false],
+ 		// The runner keeps the workspace when captured changes could not be written; the hint must
+diff --git a/packages/coding-agent/test/task/worktree.test.ts b/packages/coding-agent/test/task/worktree.test.ts
+index b5fe1dd..3b18653 100644
+--- a/packages/coding-agent/test/task/worktree.test.ts
++++ b/packages/coding-agent/test/task/worktree.test.ts
+@@ -417,6 +417,19 @@ describe("getRepoRoot", () => {
+ 		await expect(rejection).rejects.toThrow(await fs.realpath(worktree));
+ 		expect(await fs.realpath(await getRepoRoot(worktree))).toBe(await fs.realpath(worktree));
+ 	});
++
++	it("resolves an explicit repoRoot relative to cwd and follows a symlinked repository", async () => {
++		const repo = await createGitRepo({ "README.md": "base\n" });
++		const nested = path.join(repo, "packages", "app");
++		await fs.mkdir(nested, { recursive: true });
++		expect(await getRepoRoot(nested, "../..")).toBe(repo);
++		await expect(getRepoRoot(repo, "README.md")).rejects.toThrow("is not a directory");
++		if (isWindows) return;
++		const linkParent = await tmp("repo-root-link");
++		const link = path.join(linkParent, "linked-repo");
++		await fs.symlink(repo, link, "dir");
++		expect(await fs.realpath(await getRepoRoot(link, "."))).toBe(await fs.realpath(repo));
 +	});
-+});
+ });
+ 
+ describe("detachGitDir", () => {

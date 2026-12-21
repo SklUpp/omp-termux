@@ -69,7 +69,11 @@ fi
 gen() { # name pathspec...
 	local name=$1
 	shift
-	(cd "$tmp" && git diff --no-index --no-prefix a b -- "$@") > "$tmp/out/$name" || true
+	(cd "$tmp" && git diff --no-index --no-prefix a b -- "$@") |
+		sed -E \
+			-e 's#^diff --git b/([^ ]+) b/\1$#diff --git a/\1 b/\1#' \
+			-e 's#^diff --git a/([^ ]+) a/\1$#diff --git a/\1 b/\1#' \
+			> "$tmp/out/$name" || true
 	if [[ ! -s "$tmp/out/$name" ]]; then
 		echo "error: generated $name is empty; pathspec no longer matches the port" >&2
 		exit 1
@@ -86,6 +90,7 @@ gen 02-native-ipc.patch \
 	crates/pi-natives/src/ipc \
 	packages/natives/native/index.js \
 	packages/natives/native/loader-state.js \
+	packages/natives/native/vcs.js \
 	packages/natives/scripts/gen-enums.ts \
 	packages/natives/test/ipc.test.ts
 gen 03-termux-api.patch \
@@ -93,14 +98,18 @@ gen 03-termux-api.patch \
 	packages/coding-agent/src/main.ts \
 	packages/coding-agent/src/modes/controllers \
 	packages/coding-agent/src/slash-commands/builtin-collaboration.ts \
+	packages/coding-agent/src/daemon/client.ts \
+	packages/coding-agent/src/session/project-move.ts \
 	packages/coding-agent/src/tools/ask.ts \
 	packages/coding-agent/src/tools/browser/launch.ts \
 	packages/coding-agent/src/utils/android-helpers.ts \
+	packages/coding-agent/src/utils/atomic-file.ts \
 	packages/coding-agent/src/utils/clipboard.ts \
 	packages/coding-agent/test/android-helpers.test.ts \
 	packages/coding-agent/test/generator-android.test.ts \
 	packages/coding-agent/test/termux-notifications.test.ts \
 	packages/coding-agent/test/tools/browser-android-chromium.test.ts \
+	packages/coding-agent/test/utils/atomic-file-fallback.test.ts \
 	packages/coding-agent/test/cli/update-cli.test.ts \
 	packages/coding-agent/test/fixtures/browser-executable-probe.ts \
 	packages/coding-agent/test/fixtures/clipboard-worker-copy.ts \
@@ -115,7 +124,9 @@ gen 04-repo-root.patch \
 	packages/coding-agent/src/task/task-details.ts \
 	packages/coding-agent/src/task/types.ts \
 	packages/coding-agent/src/task/worktree.ts \
-	packages/coding-agent/test/repo-root-isolation.test.ts
+	packages/coding-agent/test/task/structured-subagent.test.ts \
+	packages/coding-agent/test/task/task-spawn.test.ts \
+	packages/coding-agent/test/task/worktree.test.ts
 gen 05-android-motion.patch \
 	packages/coding-agent/src/modes/settings.ts
 
