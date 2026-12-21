@@ -308,16 +308,18 @@ index 14fc027..fc599ee 100644
  		await using live = await liveSettings("task:\n  enableEffort: true\nretry:\n  modelFallback: true\n");
  		await Bun.write(
 diff --git a/packages/coding-agent/test/task/task-spawn.test.ts b/packages/coding-agent/test/task/task-spawn.test.ts
-index 2ed4ec6..197968d 100644
+index 2ed4ec6..4b8f33c 100644
 --- a/packages/coding-agent/test/task/task-spawn.test.ts
 +++ b/packages/coding-agent/test/task/task-spawn.test.ts
-@@ -268,6 +268,26 @@ describe("task spawn routing", () => {
+@@ -268,6 +268,28 @@ describe("task spawn routing", () => {
  		});
  	});
  
 +	it("forwards repoRoot to isolated preparation and ignores it for a plain spawn", async () => {
 +		useAgent({});
-+		const prepare = vi.spyOn(isolationRunner, "prepareIsolationContext").mockResolvedValue({ repoRoot: "/repo-root" });
++		const prepare = vi
++			.spyOn(isolationRunner, "prepareIsolationContext")
++			.mockResolvedValue({ repoRoot: "/repo-root" });
 +		vi.spyOn(isolationRunner, "runIsolatedSubprocess").mockImplementation(async opts => ({
 +			...makeResult(opts.agentId),
 +			isolated: true,
