@@ -65,6 +65,7 @@ import {
 import { PROPOSE_COMMAND_NAME } from "../../tools/details/resolve";
 import type { TodoPhase } from "../../tools/details/todo";
 import { proposeDispatchDetails } from "../../tools/resolve";
+import { flushAndroidWakeLock, retainAndroidWakeLock, sendAndroidNotification } from "../../utils/android-helpers";
 import { cfgSpeechEnabled, cfgSpeechMode } from "../../tts/settings";
 import { SpeechEnhancer } from "../../tts/speech-enhancer";
 import { vocalizer } from "../../tts/vocalizer";
@@ -453,6 +454,7 @@ export class EventController {
 	// started over, and only the retry lifecycle events tell that apart from the
 	// final settle.
 	#retryPending = false;
+	#wakeLockRelease?: () => void;
 	/** Next-message prediction offered as composer ghost text after a completed turn. */
 	readonly composerPrediction: ComposerPredictionController;
 	// Insertion order is the eviction order when a burst exceeds the live-region cap.
@@ -724,6 +726,9 @@ export class EventController {
 		this.#unwatchMainRun?.();
 		this.#unwatchMainRun = undefined;
 		this.#clearIrcExpiry();
+		this.#wakeLockRelease?.();
+		this.#wakeLockRelease = undefined;
+		void flushAndroidWakeLock().catch(() => {});
 	}
 
 	/** Forget the current turn's tool-call bookkeeping: timeline cards, streamed-call routing, and reply blocks. */
@@ -1860,6 +1865,7 @@ export class EventController {
 	}
 
 	async #handleAgentStart(_event: Extract<AgentSessionEvent, { type: "agent_start" }>): Promise<void> {
+		this.#wakeLockRelease ??= retainAndroidWakeLock();
 		// A loop started before the interrupt landed; that abort ends this loop
 		// as a plain user interrupt. Only main's run waits on outside work.
 		if (this.ctx.viewSession === this.ctx.session) this.#stoppedWaiting = false;
@@ -3274,21 +3280,28 @@ export class EventController {
 			this.#heldMainStatus = undefined;
 			setRunStatus(this.#settledRunStatus(event, this.#retryPending));
 		}
-		if (stoppedWaiting) {
-			await this.#finishAgentEnd(event, { interrupted: true });
-			const running = this.ctx.session.getAsyncJobSnapshot()?.running.length ?? 0;
-			if (running > 0) {
-				this.ctx.showStatus(
-					`Stopped waiting · ${running} background ${running === 1 ? "job" : "jobs"} still running (/jobs)`,
-				);
+		try {
+			if (stoppedWaiting) {
+				await this.#finishAgentEnd(event, { interrupted: true });
+				const running = this.ctx.session.getAsyncJobSnapshot()?.running.length ?? 0;
+				if (running > 0) {
+					this.ctx.showStatus(
+						`Stopped waiting · ${running} background ${running === 1 ? "job" : "jobs"} still running (/jobs)`,
+					);
+				}
+			} else {
+				await this.#finishAgentEnd(event);
 			}
-		} else {
-			await this.#finishAgentEnd(event);
+			reportProgramResume();
+			// This run may be extension-started while the main input loop remains
+			// asleep. Do not await session-idle from its own event.
+			if (this.ctx.shutdownRequested) this.ctx.requestShutdown();
+		} finally {
+			if (!this.ctx.session.isRunActive) {
+				this.#wakeLockRelease?.();
+				this.#wakeLockRelease = undefined;
+			}
 		}
-		reportProgramResume();
-		// This run may be extension-started while the main input loop remains
-		// asleep. Do not await session-idle from its own event.
-		if (this.ctx.shutdownRequested) this.ctx.requestShutdown();
 	}
 
 	/**
@@ -3829,6 +3842,11 @@ export class EventController {
 			type: "error",
 			actions: "focus",
 		});
+		// Android has no OSC terminal chrome: mirror the same gated card into the
+		// system shade with a fixed title. The session name is auto-generated from
+		// conversation text, so it must not persist into a notification-listener
+		// readable card. Best-effort and silent when Termux:API is absent.
+		void sendAndroidNotification("omp", "Stopped with error").catch(() => {});
 	}
 
 	sendCompletionNotification(event: Extract<AgentSessionEvent, { type: "agent_end" }>): void {
@@ -3854,5 +3872,8 @@ export class EventController {
 			type: "completion",
 			actions: "focus",
 		});
+		// Same gated completion card in the Android shade, fixed title (see error
+		// above for why the conversation-derived session name is not used).
+		void sendAndroidNotification("omp", "Complete").catch(() => {});
 	}
 }

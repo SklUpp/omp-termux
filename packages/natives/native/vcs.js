@@ -104,6 +104,8 @@ export function detachGitDir(worktreeRoot, sourceCommonDir, signal) {
  * `tmp_` file that `git gc` prunes. An existing `to` was itself published
  * whole and holds the same content-addressed bytes, so it is kept.
  */
+const LINK_UNSUPPORTED_CODES = new Set(["EACCES", "EPERM", "ENOTSUP", "EOPNOTSUPP", "EXDEV", "EMLINK", "ENOSYS"]);
+
 async function publishGitObjectFile(from, to) {
 	const tmp = path.join(path.dirname(to), `tmp_obj_omp_${crypto.randomUUID()}`);
 	try {
@@ -114,7 +116,7 @@ async function publishGitObjectFile(from, to) {
 			if (error?.code === "EEXIST") return;
 			// Filesystems without hard links: rename is still atomic, and any
 			// file it replaces holds identical content-addressed bytes.
-			if (error?.code !== "EPERM" && error?.code !== "ENOTSUP" && error?.code !== "EXDEV") throw error;
+			if (!LINK_UNSUPPORTED_CODES.has(error?.code)) throw error;
 			await fs.promises.rename(tmp, to);
 		}
 	} finally {

@@ -25,6 +25,7 @@ import {
 } from "@oh-my-pi/pi-utils";
 import { getDotenvProjectDir } from "@oh-my-pi/pi-utils/dotenv-pin";
 import { resolveCliEntryCmd, resolveWorkerSpawnCmd } from "../subprocess/worker-client";
+import { linkOrCopyFile } from "../utils/atomic-file";
 import { daemonBuildId } from "./build";
 import { claimDaemonLaunch, liveHandover } from "./launch";
 import { canonicalProjectDir, daemonDir, daemonEndpoint, daemonTcpAddress, daemonTokenPath } from "./paths";
@@ -178,9 +179,10 @@ async function readToken(): Promise<string | undefined> {
 
 /**
  * Read the token, creating it when absent. The file is published with a hard
- * link from a private temp file, so a reader never sees it half-written; the
- * daemon (`server.ts`) creates it with `wx` and may leave it empty briefly,
- * which is retried here.
+ * link from a private temp file (or an exclusive copy where Android/Termux
+ * denies links), so a reader never sees it half-written; the daemon
+ * (`server.ts`) creates it with `wx` and may leave it empty briefly, which is
+ * retried here.
  */
 async function readOrCreateToken(): Promise<string> {
 	const tokenPath = daemonTokenPath();
@@ -193,7 +195,7 @@ async function readOrCreateToken(): Promise<string> {
 			const temp = `${tokenPath}.${process.pid}.${crypto.randomUUID()}`;
 			await fs.writeFile(temp, token, { mode: 0o600, flag: "wx" });
 			try {
-				await fs.link(temp, tokenPath);
+				await linkOrCopyFile(temp, tokenPath);
 				return token;
 			} catch (error) {
 				if (!isEexist(error)) throw error;
