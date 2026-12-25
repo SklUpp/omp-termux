@@ -55,8 +55,8 @@ because its hunks are written against the port result. The sync workflow
 applies the queue in CI. Release workflows apply it again, idempotently, after
 they check out the immutable release tag.
 
-Current port target: upstream oh-my-pi **19.8.6**, commit
-`4428cb0c569f19507cea63d0390d4e2ba7706771`. 19.1.0 renamed the crate
+Current port target: upstream oh-my-pi **19.8.14**, commit
+`3766207235cff9469925705895436938820722e6`. 19.1.0 renamed the crate
 directories (`pi-natives`/`pi-shell`/`pi-builtins`/`pi-vfs` to
 `natives`/`shell`/`builtins`/`vfs`, packages `omp-*`) and moved the published
 installer to `scripts/install.sh`; the queue and the helper scripts resolve the
@@ -70,8 +70,8 @@ auditable on every refresh:
 
 | layer | files | added | removed | new files |
 |---|---|---|---|---|
-| `01-bionic-rust.patch` | 34 | 711 | 123 | 0 |
-| `02-native-ipc.patch` | 8 | 553 | 39 | 0 |
+| `01-bionic-rust.patch` | 34 | 773 | 123 | 0 |
+| `02-native-ipc.patch` | 8 | 557 | 40 | 0 |
 | `03-termux-api.patch` | 23 | 1986 | 141 | 6 |
 | `04-repo-root.patch` | 9 | 140 | 15 | 0 |
 | `05-android-motion.patch` | 1 | 5 | 1 | 0 |

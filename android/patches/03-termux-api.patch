@@ -1,8 +1,8 @@
 diff --git a/packages/coding-agent/src/cli/update-cli.ts b/packages/coding-agent/src/cli/update-cli.ts
-index 1c16e04..3717a1c 100644
+index 4c7a963..1bdc504 100644
 --- a/packages/coding-agent/src/cli/update-cli.ts
 +++ b/packages/coding-agent/src/cli/update-cli.ts
-@@ -2439,6 +2439,54 @@ async function runManagedUpdate(
+@@ -2516,6 +2516,54 @@ async function runManagedUpdate(
  	return { kind: "installed", version: installed };
  }
  
@@ -57,7 +57,7 @@ index 1c16e04..3717a1c 100644
  /**
   * Run the update command.
   *
-@@ -2451,6 +2499,10 @@ async function runManagedUpdate(
+@@ -2528,6 +2576,10 @@ async function runManagedUpdate(
   * fails, or when another update holds the install lock.
   */
  export async function runUpdateCommand(opts: UpdateOptions): Promise<UpdateOutcome> {
@@ -65,9 +65,9 @@ index 1c16e04..3717a1c 100644
 +		runAndroidUpdate();
 +		return { kind: "unsupported", reason: androidReinstallInstructions() };
 +	}
- 	const ompPath = resolveOmpPath();
- 	const manager = ompPath ? await managedInstallName(ompPath) : undefined;
- 	if (manager) {
+ 	const omp = await resolveEffectiveOmp();
+ 	const manager = omp ? await managedInstallName(omp.launcher) : undefined;
+ 	if (omp && manager) {
 diff --git a/packages/coding-agent/src/daemon/client.ts b/packages/coding-agent/src/daemon/client.ts
 index cb7f722..02c8998 100644
 --- a/packages/coding-agent/src/daemon/client.ts
@@ -104,10 +104,10 @@ index cb7f722..02c8998 100644
  			} catch (error) {
  				if (!isEexist(error)) throw error;
 diff --git a/packages/coding-agent/src/main.ts b/packages/coding-agent/src/main.ts
-index 85abaf4..bc3e7b7 100644
+index eaa3e39..e6590ee 100644
 --- a/packages/coding-agent/src/main.ts
 +++ b/packages/coding-agent/src/main.ts
-@@ -317,6 +317,12 @@ async function checkForNewVersion(currentVersion: string): Promise<string | unde
+@@ -319,6 +319,12 @@ async function checkForNewVersion(currentVersion: string): Promise<string | unde
  	if (!cfgStartupCheckUpdate.get(settings) && !cfgUpdateAuto.get(settings)) {
  		return;
  	}
@@ -121,10 +121,10 @@ index 85abaf4..bc3e7b7 100644
  		// Checkouts update through git and a manager (Tern) updates its own omp.
  		if (isSourceCheckout() || (await managedInstallName(process.execPath))) return;
 diff --git a/packages/coding-agent/src/modes/controllers/event-controller.ts b/packages/coding-agent/src/modes/controllers/event-controller.ts
-index 19a1730..1154119 100644
+index fad22c2..da73894 100644
 --- a/packages/coding-agent/src/modes/controllers/event-controller.ts
 +++ b/packages/coding-agent/src/modes/controllers/event-controller.ts
-@@ -64,6 +64,7 @@ import {
+@@ -65,6 +65,7 @@ import {
  import { PROPOSE_COMMAND_NAME } from "../../tools/details/resolve";
  import type { TodoPhase } from "../../tools/details/todo";
  import { proposeDispatchDetails } from "../../tools/resolve";
@@ -132,7 +132,7 @@ index 19a1730..1154119 100644
  import { cfgSpeechEnabled, cfgSpeechMode } from "../../tts/settings";
  import { SpeechEnhancer } from "../../tts/speech-enhancer";
  import { vocalizer } from "../../tts/vocalizer";
-@@ -452,6 +453,7 @@ export class EventController {
+@@ -453,6 +454,7 @@ export class EventController {
  	// started over, and only the retry lifecycle events tell that apart from the
  	// final settle.
  	#retryPending = false;
@@ -140,7 +140,7 @@ index 19a1730..1154119 100644
  	/** Next-message prediction offered as composer ghost text after a completed turn. */
  	readonly composerPrediction: ComposerPredictionController;
  	// Insertion order is the eviction order when a burst exceeds the live-region cap.
-@@ -721,6 +723,9 @@ export class EventController {
+@@ -724,6 +726,9 @@ export class EventController {
  		this.#unwatchMainRun?.();
  		this.#unwatchMainRun = undefined;
  		this.#clearIrcExpiry();
@@ -150,7 +150,7 @@ index 19a1730..1154119 100644
  	}
  
  	/** Forget the current turn's tool-call bookkeeping: timeline cards, streamed-call routing, and reply blocks. */
-@@ -1857,6 +1862,7 @@ export class EventController {
+@@ -1860,6 +1865,7 @@ export class EventController {
  	}
  
  	async #handleAgentStart(_event: Extract<AgentSessionEvent, { type: "agent_start" }>): Promise<void> {
@@ -158,7 +158,7 @@ index 19a1730..1154119 100644
  		// A loop started before the interrupt landed; that abort ends this loop
  		// as a plain user interrupt. Only main's run waits on outside work.
  		if (this.ctx.viewSession === this.ctx.session) this.#stoppedWaiting = false;
-@@ -3245,21 +3251,28 @@ export class EventController {
+@@ -3274,21 +3280,28 @@ export class EventController {
  			this.#heldMainStatus = undefined;
  			setRunStatus(this.#settledRunStatus(event, this.#retryPending));
  		}
@@ -200,7 +200,7 @@ index 19a1730..1154119 100644
  	}
  
  	/**
-@@ -3803,6 +3816,11 @@ export class EventController {
+@@ -3829,6 +3842,11 @@ export class EventController {
  			type: "error",
  			actions: "focus",
  		});
@@ -212,7 +212,7 @@ index 19a1730..1154119 100644
  	}
  
  	sendCompletionNotification(event: Extract<AgentSessionEvent, { type: "agent_end" }>): void {
-@@ -3828,5 +3846,8 @@ export class EventController {
+@@ -3854,5 +3872,8 @@ export class EventController {
  			type: "completion",
  			actions: "focus",
  		});
@@ -518,10 +518,10 @@ index 6722727..83792c5 100644
  	}
  }
 diff --git a/packages/coding-agent/src/tools/browser/launch.ts b/packages/coding-agent/src/tools/browser/launch.ts
-index 8f282c9..243d1a3 100644
+index 0dab76a..a5b9cc8 100644
 --- a/packages/coding-agent/src/tools/browser/launch.ts
 +++ b/packages/coding-agent/src/tools/browser/launch.ts
-@@ -390,10 +390,13 @@ async function loadBrowsers(): Promise<typeof BrowsersNs> {
+@@ -392,10 +392,13 @@ async function loadBrowsers(): Promise<typeof BrowsersNs> {
   * link clicks (#8673). Chrome for Testing uses a dedicated bundle id
   * (`com.google.chrome.for.testing`) that is never a user's default handler;
   * system Chrome is used on macOS only when Chrome for Testing cannot be
@@ -539,7 +539,7 @@ index 8f282c9..243d1a3 100644
   * cached under ~/.omp/puppeteer (getPuppeteerDir). Returns undefined when
   * platform detection fails (puppeteer default resolution takes over).
   * Exported so real-browser tests can probe launchability and skip on hosts
-@@ -402,7 +405,31 @@ async function loadBrowsers(): Promise<typeof BrowsersNs> {
+@@ -404,7 +407,31 @@ async function loadBrowsers(): Promise<typeof BrowsersNs> {
  let chromiumExecutablePromise: Promise<string | undefined> | undefined;
  export async function ensureChromiumExecutable(): Promise<string | undefined> {
  	const envPath = process.env.PUPPETEER_EXECUTABLE_PATH;
@@ -572,7 +572,7 @@ index 8f282c9..243d1a3 100644
  	// macOS: never route a background daemon through the user's GUI Chrome
  	// bundle; prefer the isolated Chrome for Testing binary instead (#8673).
  	const preferManagedChromium = process.platform === "darwin";
-@@ -770,14 +797,16 @@ function isExecutableFile(p: string): boolean {
+@@ -772,14 +799,16 @@ function isExecutableFile(p: string): boolean {
  async function isChromiumExecutable(p: string): Promise<boolean> {
  	if (!isExecutableFile(p)) return false;
  	// The version probe below launches the candidate. It exists to reject
@@ -597,7 +597,7 @@ index 8f282c9..243d1a3 100644
  	try {
  		const probeTimeoutMs = 3000;
  		const proc = Bun.spawn([p, "--version"], {
-@@ -914,6 +943,25 @@ function systemChromiumCandidates(
+@@ -916,6 +945,25 @@ function systemChromiumCandidates(
  			);
  			break;
  		}
@@ -1245,15 +1245,16 @@ index 0000000..b84b015
 +	});
 +});
 diff --git a/packages/coding-agent/test/cli/update-cli.test.ts b/packages/coding-agent/test/cli/update-cli.test.ts
-index b684c63..d4c47e6 100644
+index fa8853b..a3cca29 100644
 --- a/packages/coding-agent/test/cli/update-cli.test.ts
 +++ b/packages/coding-agent/test/cli/update-cli.test.ts
-@@ -1,11 +1,16 @@
+@@ -1,4 +1,4 @@
 -import { afterEach, beforeEach, describe, expect, it, vi } from "bun:test";
 +import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "bun:test";
+ import { $ } from "bun";
  import * as fs from "node:fs/promises";
  import * as os from "node:os";
- import * as path from "node:path";
+@@ -6,7 +6,12 @@ import * as path from "node:path";
  import { removeWithRetries, setAgentDir, setProjectDir, VERSION } from "@oh-my-pi/pi-utils";
  import { currentBuildHost, OMP_BUILD } from "../../src/cli/build-service";
  import { fixedNpmRegistry } from "../../src/cli/npm-registry";
@@ -1267,7 +1268,7 @@ index b684c63..d4c47e6 100644
  import { cfgUpdateChannel } from "../../src/modes/settings";
  import { AgentStorage } from "../../src/session/agent-storage";
  import { asGlobalFetch } from "../helpers/fetch-mock";
-@@ -43,9 +48,15 @@ afterEach(() => {
+@@ -44,9 +49,15 @@ afterEach(() => {
  describe("runUpdateCommand version source", () => {
  	const dirs: string[] = [];
  	let settingsState: SettingsTestState | undefined;
@@ -1283,7 +1284,7 @@ index b684c63..d4c47e6 100644
  		settingsState = beginSettingsTest();
  		const scratch = await makeDir("omp-update-settings-");
  		setProjectDir(scratch);
-@@ -53,6 +64,9 @@ describe("runUpdateCommand version source", () => {
+@@ -54,6 +65,9 @@ describe("runUpdateCommand version source", () => {
  	});
  
  	afterEach(async () => {
@@ -1293,7 +1294,7 @@ index b684c63..d4c47e6 100644
  		AgentStorage.close();
  		restoreSettingsTestState(settingsState);
  		await Promise.all(dirs.splice(0).map(dir => removeWithRetries(dir)));
-@@ -306,3 +320,52 @@ describe("getLatestRelease configured registry", () => {
+@@ -411,3 +425,52 @@ describe("getLatestRelease configured registry", () => {
  		);
  	});
  });

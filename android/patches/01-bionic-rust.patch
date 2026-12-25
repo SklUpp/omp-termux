@@ -857,10 +857,10 @@ index 7042d73..ef3d05a 100644
  		let system_audio = system_audio && super::system_audio::macos_unavailable().is_none();
  		Ok(DesktopFeatureCapabilities {
 diff --git a/crates/natives/src/desktop/mod.rs b/crates/natives/src/desktop/mod.rs
-index a651ca7..8fe1485 100644
+index c9cd109..dc87654 100644
 --- a/crates/natives/src/desktop/mod.rs
 +++ b/crates/natives/src/desktop/mod.rs
-@@ -2785,6 +2785,7 @@ struct Lifecycle {
+@@ -2795,6 +2795,7 @@ struct Lifecycle {
  }
  struct SessionCore {
  	viewer_grant:      Arc<viewer::ViewerGrant>,
@@ -868,7 +868,7 @@ index a651ca7..8fe1485 100644
  	system_audio:      omp_voice::loopback::Recorder,
  	selector:          DisplaySelector,
  	lifecycle:         Mutex<Lifecycle>,
-@@ -2815,6 +2816,7 @@ impl SessionCore {
+@@ -2826,6 +2827,7 @@ impl SessionCore {
  	) -> Arc<Self> {
  		Arc::new(Self {
  			viewer_grant: Arc::default(),
@@ -953,18 +953,18 @@ index 656919e..82446af 100644
  pub mod altgr;
  pub mod appearance;
 diff --git a/crates/natives/src/live.rs b/crates/natives/src/live.rs
-index 7f94cef..5f9699d 100644
+index 010203c..69eeef9 100644
 --- a/crates/natives/src/live.rs
 +++ b/crates/natives/src/live.rs
-@@ -5,13 +5,17 @@
- //! `omp_voice::live`. This class adapts its callbacks to non-blocking
- //! threadsafe functions. The peer owns the microphone itself.
+@@ -6,13 +6,17 @@
+ //! `omp_voice::live`. These classes adapt its callbacks to non-blocking
+ //! threadsafe functions. Both own the microphone themselves.
  
 +#[cfg(not(target_os = "android"))]
  use std::{path::PathBuf, sync::Arc};
  
  use napi::{
- 	bindgen_prelude::Result,
+ 	bindgen_prelude::{Buffer, Result},
 -	threadsafe_function::{ThreadsafeFunction, ThreadsafeFunctionCallMode, UnknownReturnValue},
 +	threadsafe_function::{ThreadsafeFunction, UnknownReturnValue},
  };
@@ -973,9 +973,17 @@ index 7f94cef..5f9699d 100644
  use napi_derive::napi;
 +#[cfg(not(target_os = "android"))]
  use omp_voice::live::{
- 	AudioProcessing, DEFAULT_OPEN_TIMEOUT_MS, LiveCallbacks, LiveOptions, LivePeerCore, OpusTocStats,
- };
-@@ -199,6 +203,7 @@ pub struct LiveAudioStats {
+ 	AudioProcessing, DEFAULT_OPEN_TIMEOUT_MS, LiveCallbacks, LiveOptions, LivePeerCore,
+ 	OpusTocStats, SocketAudioCallbacks, SocketAudioCore, SocketAudioOptions,
+@@ -24,6 +28,7 @@ type PacketCallback = ThreadsafeFunction<Buffer, UnknownReturnValue>;
+ 
+ /// Processing stages from optional per-stage switches; unset keeps the
+ /// default.
++#[cfg(not(target_os = "android"))]
+ fn audio_processing(
+ 	echo_cancellation: Option<bool>,
+ 	noise_suppression: Option<bool>,
+@@ -217,6 +222,7 @@ pub struct LiveAudioStats {
  	pub dump_dropped_samples: f64,
  }
  
@@ -983,7 +991,7 @@ index 7f94cef..5f9699d 100644
  impl LiveAudioStats {
  	fn from_core(stats: &omp_voice::live::LiveAudioStats) -> Self {
  		let OpusTocStats { modes, bandwidths, frame_durations, stereo_packets } = stats.opus;
-@@ -263,13 +268,74 @@ impl LiveAudioStats {
+@@ -281,13 +287,74 @@ impl LiveAudioStats {
  	}
  }
  
@@ -1058,7 +1066,7 @@ index 7f94cef..5f9699d 100644
  #[napi]
  impl LiveWebRtcPeer {
  	/// Create an idle peer and register its event, levels, and failure
-@@ -371,6 +437,7 @@ impl LiveWebRtcPeer {
+@@ -382,6 +449,7 @@ impl LiveWebRtcPeer {
  	}
  }
  
@@ -1066,8 +1074,22 @@ index 7f94cef..5f9699d 100644
  impl Drop for LiveWebRtcPeer {
  	fn drop(&mut self) {
  		if self.inner.is_closing() {
-@@ -384,3 +451,65 @@ impl Drop for LiveWebRtcPeer {
- 		}
+@@ -420,11 +488,13 @@ pub struct LiveSocketAudioOptions {
+ /// The microphone is processed as in `LiveWebRtcPeer` (echo cancellation,
+ /// noise suppression, auto gain); received packets may arrive faster than
+ /// real time and queue ahead of the speaker.
++#[cfg(not(target_os = "android"))]
+ #[napi]
+ pub struct LiveSocketAudio {
+ 	inner: Arc<SocketAudioCore>,
+ }
+ 
++#[cfg(not(target_os = "android"))]
+ #[napi]
+ impl LiveSocketAudio {
+ 	/// Create idle call audio and register its callbacks, plus devices and
+@@ -517,3 +587,124 @@ impl LiveSocketAudio {
+ 		self.inner.close().await;
  	}
  }
 +
@@ -1131,7 +1153,66 @@ index 7f94cef..5f9699d 100644
 +}
 +
 +#[cfg(target_os = "android")]
-+const UNSUPPORTED: &str = "Native LiveWebRtcPeer is unsupported on Android/Termux";
++#[napi]
++pub struct LiveSocketAudio {
++	_private: (),
++}
++
++#[cfg(target_os = "android")]
++#[napi]
++impl LiveSocketAudio {
++	/// Create idle call audio. Native live audio is unavailable on Android/Termux.
++	#[napi(constructor)]
++	pub fn new(
++		#[napi(ts_arg_type = "(error: Error | null, packet: Buffer) => void")]
++		on_packet: PacketCallback,
++		#[napi(ts_arg_type = "(error: Error | null, levels: LiveLevels) => void")]
++		on_levels: LevelsCallback,
++		#[napi(ts_arg_type = "(error: Error | null, message: string) => void")]
++		on_failure: StringCallback,
++		options: Option<LiveSocketAudioOptions>,
++	) -> Self {
++		let _ = (on_packet, on_levels, on_failure, options);
++		Self { _private: () }
++	}
++
++	/// Open the microphone and speaker. Unsupported on Android/Termux.
++	#[napi]
++	pub async fn open(&self) -> Result<()> {
++		Err(napi::Error::from_reason(UNSUPPORTED))
++	}
++
++	/// Queue one Opus packet for playback.
++	#[napi]
++	pub fn play(&self, packet: &[u8]) {
++		let _ = packet;
++	}
++
++	/// Drop queued audio and report how many ms were dropped.
++	#[napi]
++	pub fn clear(&self) -> f64 {
++		0.0
++	}
++
++	/// Audio queued and not yet played, in ms.
++	#[napi(getter)]
++	pub fn queued_ms(&self) -> f64 {
++		0.0
++	}
++
++	/// Ignore mute changes when audio is unavailable.
++	#[napi]
++	pub fn set_muted(&self, muted: bool) {
++		let _ = muted;
++	}
++
++	/// Stop and release audio. Idempotent on Android/Termux.
++	#[napi]
++	pub async fn close(&self) {}
++}
++
++#[cfg(target_os = "android")]
++const UNSUPPORTED: &str = "Native live audio is unsupported on Android/Termux";
 diff --git a/crates/natives/src/memory.rs b/crates/natives/src/memory.rs
 index da8e395..903727d 100644
 --- a/crates/natives/src/memory.rs
@@ -1688,10 +1769,10 @@ index 1744fb7..2390340 100644
  			0,
  			libc::NI_NAMEREQD,
 diff --git a/crates/shell/src/sys/spawn/unix.rs b/crates/shell/src/sys/spawn/unix.rs
-index 5f0477c..decda3a 100644
+index 2d80188..2b5e638 100644
 --- a/crates/shell/src/sys/spawn/unix.rs
 +++ b/crates/shell/src/sys/spawn/unix.rs
-@@ -76,9 +76,9 @@ use crate::{
+@@ -82,9 +82,9 @@ use crate::{
  };
  
  /// Include Linux realtime signal 64; macOS has only signals 1 through 31.

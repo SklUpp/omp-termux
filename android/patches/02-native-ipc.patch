@@ -584,7 +584,7 @@ index 8fbc6f7..8c1b5da 100644
 +	}
 +}
 diff --git a/packages/natives/native/index.js b/packages/natives/native/index.js
-index 35ec1a0..448bada 100644
+index be705f8..03d9ec6 100644
 --- a/packages/natives/native/index.js
 +++ b/packages/natives/native/index.js
 @@ -22,9 +22,13 @@ import { adaptDesktopSession } from "./desktop-adapter.js";
@@ -603,18 +603,22 @@ index 35ec1a0..448bada 100644
  export const ConsoleInputReader = nativeBindings.ConsoleInputReader ?? missingNativeClass("ConsoleInputReader");
  export const DesktopFrameFeed = nativeBindings.DesktopFrameFeed ?? missingNativeClass("DesktopFrameFeed");
  export const DesktopSession = adaptDesktopSession(nativeBindings.DesktopSession);
-@@ -38,7 +42,9 @@ export const HighlightStream = nativeBindings.HighlightStream ?? missingNativeCl
+@@ -38,8 +42,12 @@ export const HighlightStream = nativeBindings.HighlightStream ?? missingNativeCl
  export const IpcConnection = nativeBindings.IpcConnection ?? missingNativeClass("IpcConnection");
  export const IpcServer = nativeBindings.IpcServer ?? missingNativeClass("IpcServer");
  export const LineMatcher = nativeBindings.LineMatcher ?? missingNativeClass("LineMatcher");
+-export const LiveSocketAudio = nativeBindings.LiveSocketAudio ?? missingNativeClass("LiveSocketAudio");
 -export const LiveWebRtcPeer = nativeBindings.LiveWebRtcPeer ?? missingNativeClass("LiveWebRtcPeer");
++export const LiveSocketAudio = process.platform === "android"
++	? (() => { const v = nativeBindings.LiveSocketAudio; if (v !== undefined) return v; const err = function err() { throw new Error("Native LiveSocketAudio is unsupported on Android/Termux"); }; return new Proxy(err, { construct: err, apply: err, get(_t, p){ if(p==="then") return undefined; return err; } }); })()
++	: (nativeBindings.LiveSocketAudio ?? missingNativeClass("LiveSocketAudio"));
 +export const LiveWebRtcPeer = process.platform === "android"
 +	? (() => { const v = nativeBindings.LiveWebRtcPeer; if (v !== undefined) return v; const err = function err() { throw new Error("Native LiveWebRtcPeer is unsupported on Android/Termux"); }; return new Proxy(err, { construct: err, apply: err, get(_t, p){ if(p==="then") return undefined; return err; } }); })()
 +	: (nativeBindings.LiveWebRtcPeer ?? missingNativeClass("LiveWebRtcPeer"));
  export const MacAppearanceObserver = nativeBindings.MacAppearanceObserver ?? missingNativeClass("MacAppearanceObserver");
  export const MacOSFrontApp = nativeBindings.MacOSFrontApp ?? missingNativeClass("MacOSFrontApp");
  export const MessageCounter = nativeBindings.MessageCounter ?? missingNativeClass("MessageCounter");
-@@ -78,7 +84,9 @@ export const chromiumDeviceId = nativeBindings.chromiumDeviceId ?? missingNative
+@@ -80,7 +88,9 @@ export const chromiumDeviceId = nativeBindings.chromiumDeviceId ?? missingNative
  export const chromiumExit = nativeBindings.chromiumExit ?? missingNativeExport("chromiumExit");
  export const chromiumProcesses = nativeBindings.chromiumProcesses ?? missingNativeExport("chromiumProcesses");
  export const closeDesktopEventTaps = nativeBindings.closeDesktopEventTaps ?? missingNativeExport("closeDesktopEventTaps");
@@ -625,7 +629,7 @@ index 35ec1a0..448bada 100644
  export const cosineSimilarityPairs = nativeBindings.cosineSimilarityPairs ?? missingNativeExport("cosineSimilarityPairs");
  export const countTokens = nativeBindings.countTokens ?? missingNativeExport("countTokens");
  export const decodeSixelToPng = nativeBindings.decodeSixelToPng ?? missingNativeExport("decodeSixelToPng");
-@@ -158,7 +166,9 @@ export const pdfToMarkdown = nativeBindings.pdfToMarkdown ?? missingNativeExport
+@@ -161,7 +171,9 @@ export const pdfToMarkdown = nativeBindings.pdfToMarkdown ?? missingNativeExport
  export const processInfo = nativeBindings.processInfo ?? missingNativeExport("processInfo");
  export const processOutputFiles = nativeBindings.processOutputFiles ?? missingNativeExport("processOutputFiles");
  export const rasterizeSvg = nativeBindings.rasterizeSvg ?? missingNativeExport("rasterizeSvg");
@@ -671,7 +675,7 @@ index a945397..4f5820e 100644
  		}
  	} finally {
 diff --git a/packages/natives/scripts/gen-enums.ts b/packages/natives/scripts/gen-enums.ts
-index bb1750b..9b6af51 100644
+index bb1750b..4b5126d 100644
 --- a/packages/natives/scripts/gen-enums.ts
 +++ b/packages/natives/scripts/gen-enums.ts
 @@ -16,9 +16,7 @@
@@ -694,13 +698,14 @@ index bb1750b..9b6af51 100644
  	const classes = collectMatches(dts, CLASS_RE);
  	const functions = collectMatches(dts, FUNCTION_RE);
  	const enums = collectEnums(dts);
-@@ -92,6 +90,18 @@ function buildGeneratedBlock(dts: string): string {
+@@ -92,6 +90,19 @@ function buildGeneratedBlock(dts: string): string {
  	}
  
  	const lines: string[] = [];
 +	const androidUnsupported = new Set([
 +		"AudioCapture",
 +		"AudioPlayback",
++		"LiveSocketAudio",
 +		"LiveWebRtcPeer",
 +		"copyToClipboard",
 +		"readImageFromClipboard",
@@ -713,7 +718,7 @@ index bb1750b..9b6af51 100644
  	if (classes.length > 0) {
  		lines.push("// classes");
  		for (const name of classes) {
-@@ -104,19 +114,27 @@ function buildGeneratedBlock(dts: string): string {
+@@ -104,19 +115,27 @@ function buildGeneratedBlock(dts: string): string {
  				name === "DesktopSession"
  					? `adaptDesktopSession(nativeBindings.${name})`
  					: `nativeBindings.${name} ?? missingNativeClass("${name}")`;
@@ -747,7 +752,7 @@ index bb1750b..9b6af51 100644
  		}
  	}
  	if (enums.length > 0) {
-@@ -130,7 +148,10 @@ function buildGeneratedBlock(dts: string): string {
+@@ -130,7 +149,10 @@ function buildGeneratedBlock(dts: string): string {
  	return `${MARKER_START}\n${lines.join("\n")}\n${MARKER_END}`;
  }
  
