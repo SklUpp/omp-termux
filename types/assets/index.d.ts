@@ -62,6 +62,34 @@ declare module "*/template.js" {
 	export default content;
 }
 
+// Runtime prelude scripts are embedded as text with `with { type: "text" }`,
+// not executed through module resolution. Declare the source modules so the
+// TypeScript checker treats their default import as text instead of JS.
+declare module "*/prelude.js" {
+	const content: string;
+	export default content;
+}
+
+declare module "*/eval-namespace.js" {
+	const content: string;
+	export default content;
+}
+
+declare module "*/_omp_preload.cjs" {
+	const content: string;
+	export default content;
+}
+
+declare module "*/_omp_touch.cjs" {
+	const content: string;
+	export default content;
+}
+
+declare module "*/_omp_touch_worker.cjs" {
+	const content: string;
+	export default content;
+}
+
 declare module "*.generated.js" {
 	const content: string;
 	export default content;

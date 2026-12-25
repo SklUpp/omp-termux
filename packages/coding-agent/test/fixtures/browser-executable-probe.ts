@@ -13,7 +13,7 @@ import { asGlobalFetch } from "../helpers/fetch-mock";
 // Launch policy reads `process.platform`; Chrome-for-Testing platform detection reads `os.platform()`, which Bun does
 // not derive from the `process.platform` override. Pin both so the child resolves the emulated host's paths.
 const platform = process.env.OMP_BROWSER_PROBE_PLATFORM;
-if (platform === "darwin" || platform === "win32") {
+if (platform === "darwin" || platform === "win32" || platform === "android") {
 	Object.defineProperty(process, "platform", { value: platform });
 	spyOn(os, "platform").mockReturnValue(platform);
 } else if (platform === "linux-arm64") {
