@@ -953,7 +953,7 @@ index 656919e..82446af 100644
  pub mod altgr;
  pub mod appearance;
 diff --git a/crates/natives/src/live.rs b/crates/natives/src/live.rs
-index 010203c..69eeef9 100644
+index 010203c..71d2aec 100644
 --- a/crates/natives/src/live.rs
 +++ b/crates/natives/src/live.rs
 @@ -6,13 +6,17 @@
@@ -1088,7 +1088,7 @@ index 010203c..69eeef9 100644
  #[napi]
  impl LiveSocketAudio {
  	/// Create idle call audio and register its callbacks, plus devices and
-@@ -517,3 +587,124 @@ impl LiveSocketAudio {
+@@ -517,3 +587,127 @@ impl LiveSocketAudio {
  		self.inner.close().await;
  	}
  }
@@ -1179,7 +1179,7 @@ index 010203c..69eeef9 100644
 +	/// Open the microphone and speaker. Unsupported on Android/Termux.
 +	#[napi]
 +	pub async fn open(&self) -> Result<()> {
-+		Err(napi::Error::from_reason(UNSUPPORTED))
++		Err(napi::Error::from_reason(UNSUPPORTED_SOCKET_AUDIO))
 +	}
 +
 +	/// Queue one Opus packet for playback.
@@ -1212,7 +1212,10 @@ index 010203c..69eeef9 100644
 +}
 +
 +#[cfg(target_os = "android")]
-+const UNSUPPORTED: &str = "Native live audio is unsupported on Android/Termux";
++const UNSUPPORTED: &str = "Native LiveWebRtcPeer is unsupported on Android/Termux";
++
++#[cfg(target_os = "android")]
++const UNSUPPORTED_SOCKET_AUDIO: &str = "Native LiveSocketAudio is unsupported on Android/Termux";
 diff --git a/crates/natives/src/memory.rs b/crates/natives/src/memory.rs
 index da8e395..903727d 100644
 --- a/crates/natives/src/memory.rs

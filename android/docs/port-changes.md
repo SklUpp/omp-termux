@@ -70,7 +70,7 @@ auditable on every refresh:
 
 | layer | files | added | removed | new files |
 |---|---|---|---|---|
-| `01-bionic-rust.patch` | 34 | 773 | 123 | 0 |
+| `01-bionic-rust.patch` | 34 | 776 | 123 | 0 |
 | `02-native-ipc.patch` | 8 | 557 | 40 | 0 |
 | `03-termux-api.patch` | 23 | 1986 | 141 | 6 |
 | `04-repo-root.patch` | 9 | 140 | 15 | 0 |

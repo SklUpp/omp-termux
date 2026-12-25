@@ -200,10 +200,14 @@ for marker in (
         raise SystemExit(f"overlay verification failed: Android audio fallback missing: {marker!r}")
 for marker in (
     'pub struct LiveWebRtcPeer {\n\t_private: ()',
+    'pub struct LiveSocketAudio {\n\t_private: ()',
     "Native LiveWebRtcPeer is unsupported on Android/Termux",
+    "Native LiveSocketAudio is unsupported on Android/Termux",
 ):
     if marker not in read_required(f"{NATIVES}/src/live.rs"):
         raise SystemExit(f"overlay verification failed: Android live audio fallback missing: {marker!r}")
+if '"LiveSocketAudio"' not in read_required("packages/natives/scripts/gen-enums.ts"):
+    raise SystemExit("overlay verification failed: gen-enums does not gate LiveSocketAudio on Android")
 if "system audio capture is unsupported on Android/Termux" not in read_required(
     f"{NATIVES}/src/desktop/system_audio.rs"
 ):
